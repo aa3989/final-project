@@ -1,7 +1,7 @@
 services:
   web:
     build: .
-    container_name: assignment12_fastapi
+    container_name: assignment13_fastapi
     ports:
       - "8000:8000"
     volumes:
@@ -13,7 +13,8 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: "30"
-      command: sh -c "python -m app.database_init && exec uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+
+    command: sh -c "python -m app.database_init && exec uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       db:
         condition: service_healthy
@@ -22,7 +23,7 @@ services:
 
   db:
     image: postgres:16-alpine
-    container_name: assignment12_postgres_db
+    container_name: assignment13_postgres_db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -41,7 +42,7 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4
-    container_name: assignment12_pgadmin
+    container_name: assignment13_pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: admin
