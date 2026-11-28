@@ -8,6 +8,7 @@ WORKDIR /app
 
 # Install system dependencies and create a non-root user
 RUN apt-get update && \
+    apt-get install -y --only-upgrade libzstd1 && \
     apt-get install -y --no-install-recommends \
         gcc \
         python3-dev \
