@@ -238,8 +238,20 @@
                     data.access_token
                 );
 
+            const profileResponse = await fetch("/users/me", {
+                headers: {
+                    "Authorization":
+                        "Bearer " + localStorage.getItem("access_token")
+                }
+            });
+
+            if (profileResponse.ok) {
                 showMessage("Login successful!", "success");
                 form.reset();
+            } else {
+                localStorage.removeItem("access_token");
+                showMessage("Token verification failed.", "error");
+            }
 
             } else if (response.status === 401) {
                 showMessage(
@@ -258,6 +270,7 @@
                 "Unable to connect to the server.",
                 "error"
             );
+            localStorage.removeItem("access_token");
         }
     });
 </script>

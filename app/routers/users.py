@@ -7,6 +7,7 @@ from app.models.user import User
 from app.schemas.user import UserLogin, Token
 from app.schemas.base import UserCreate
 from app.schemas.user import UserResponse
+from app.auth.dependencies import get_current_active_user
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -76,3 +77,11 @@ def login_user(
         )
 
     return user_data
+
+@router.get("/me", response_model=UserResponse)
+def read_current_user(
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    return current_user
