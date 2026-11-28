@@ -6,20 +6,14 @@ from playwright.sync_api import expect
 # The following decorators and functions define E2E tests for the FastAPI calculator application.
 
 @pytest.mark.e2e
-def test_hello_world(page, fastapi_server):
+def test_homepage_heading(page, fastapi_server):
     """
-    Test that the homepage displays "Hello World".
+    Verify that the homepage displays the
+    Advanced Calculator heading.
+    """
+    page.goto("http://localhost:8000")
 
-    This test verifies that when a user navigates to the homepage of the application,
-    the main header (`<h1>`) correctly displays the text "Hello World". This ensures
-    that the server is running and serving the correct template.
-    """
-    # Navigate the browser to the homepage URL of the FastAPI application.
-    page.goto('http://localhost:8000')
-    
-    # Use an assertion to check that the text within the first <h1> tag is exactly "Hello World".
-    # If the text does not match, the test will fail.
-    assert page.inner_text('h1') == 'Hello World'
+    assert page.inner_text("h1") == "Advanced Calculator"
 
 @pytest.mark.e2e
 def test_calculator_add(page, fastapi_server):
