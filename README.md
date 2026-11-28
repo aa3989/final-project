@@ -55,8 +55,8 @@ Install Git, Python 3.14, Docker with Docker Compose, and a working Python virtu
 ### Clone and install
 
 ```bash
-git clone https://github.com/aa3989/module13_assignment13.git
-cd YOUR_REPOSITORY
+git clone git@github.com:aa3989/module13_assignment13.git
+cd module13_assignment13
 git switch assignment13
 python3.14 -m venv .venv
 source .venv/bin/activate
