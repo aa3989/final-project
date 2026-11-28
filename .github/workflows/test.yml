@@ -1,16 +1,16 @@
-name: Assignment 12 CI/CD
+name: Assignment 13 CI/CD
 
 on:
   push:
     branches:
       - main
-      - assignment12
+      - assignment13
       - "feature/**"
 
   pull_request:
     branches:
       - main
-      - assignment12
+      - assignment13
 
   workflow_dispatch:
 
@@ -87,12 +87,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Build image
-        run: docker build -t assignment12:scan .
+        run: docker build -t assignment13:scan .
       - name: Scan with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: assignment12:scan
+          image-ref: assignment13:scan
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -103,18 +103,18 @@ jobs:
         if: >-
           github.event_name == 'push' &&
           (github.ref == 'refs/heads/main' ||
-          github.ref == 'refs/heads/assignment12')
-        run: docker save assignment12:scan | gzip > assignment12-image.tar.gz
+          github.ref == 'refs/heads/assignment13')
+        run: docker save assignment13:scan | gzip > assignment13-image.tar.gz
 
       - name: Upload scanned image
         if: >-
           github.event_name == 'push' &&
           (github.ref == 'refs/heads/main' ||
-          github.ref == 'refs/heads/assignment12')
+          github.ref == 'refs/heads/assignment13')
         uses: actions/upload-artifact@v5
         with:
-          name: assignment12-scanned-image
-          path: assignment12-image.tar.gz
+          name: assignment13-scanned-image
+          path: assignment13-image.tar.gz
           retention-days: 1
           compression-level: 0
 
@@ -126,16 +126,16 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' ||
-      github.ref == 'refs/heads/assignment12')
+      github.ref == 'refs/heads/assignment13')
     runs-on: ubuntu-latest
 
     steps:
       - name: Download scanned image
         uses: actions/download-artifact@v6
         with:
-          name: assignment12-scanned-image
+          name: assignment13-scanned-image
       - name: Load scanned image
-        run: gunzip -c assignment12-image.tar.gz | docker load
+        run: gunzip -c assignment13-image.tar.gz | docker load
       - name: Check Docker Hub credentials
         env:
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
@@ -154,19 +154,19 @@ jobs:
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          IMAGE="${DOCKERHUB_USERNAME}/assignment12"
+          IMAGE="${DOCKERHUB_USERNAME}/assignment13"
 
           # Tag and push with commit SHA
-          docker tag assignment12:scan "${IMAGE}:${COMMIT_SHA}"
+          docker tag assignment13:scan "${IMAGE}:${COMMIT_SHA}"
           docker push "${IMAGE}:${COMMIT_SHA}"
 
           # Select tag based on Git branch
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
             CHANNEL="latest"
           else
-            CHANNEL="assignment12"
+            CHANNEL="assignment13"
           fi
 
-          docker tag assignment12:scan "${IMAGE}:${CHANNEL}"
+          docker tag assignment13:scan "${IMAGE}:${CHANNEL}"
           docker push "${IMAGE}:${CHANNEL}"
 

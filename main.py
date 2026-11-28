@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from app.operations import add, subtract, multiply, divide  # Ensure correct import path
 from app.routers.users import router as users_router
 from app.routers.calculations import router as calculations_router
+from app.routers.users import auth_router
 import uvicorn
 import logging
 
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI()
 app.include_router(users_router)
+app.include_router(auth_router)
 app.include_router(calculations_router)
 
 # Setup templates directory
@@ -48,6 +50,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(
         status_code=exc.status_code,
         content={"error": exc.detail},
+        headers=exc.headers,
     )
 
 @app.exception_handler(RequestValidationError)
@@ -122,6 +125,20 @@ async def divide_route(operation: OperationRequest):
     except Exception as e:
         logger.error(f"Divide Operation Internal Error: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
+
+@app.get("/register")
+async def register_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="register.html",
+    )
+
+@app.get("/login")
+async def login_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+    )
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)

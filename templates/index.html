@@ -25,6 +25,7 @@
     -->
     
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <!--
         <meta> Tag: Character Set
         
@@ -42,67 +43,139 @@
     -->
     
     <style>
-        /*
-            <style> Section: CSS Styles
-            
-            The <style> element allows you to embed CSS (Cascading Style Sheets) directly within
-            the HTML document. CSS is used to style and layout web pages, controlling aspects
-            like colors, fonts, spacing, and positioning.
-        */
-        
+        :root {
+            color-scheme: dark;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            /* 
-                Styles for the <body> Element
-                
-                - font-family: Sets the font for the entire page to Arial, sans-serif.
-                - text-align: Centers the text horizontally.
-                - margin-top: Adds a 50-pixel margin at the top of the page for spacing.
-            */
             font-family: Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
             text-align: center;
-            margin-top: 50px;
+            min-height: 100vh;
+            margin: 0;
+            padding: 40px 20px;
         }
-        
+
+        h1 {
+            color: #f8fafc;
+            font-size: 36px;
+            margin: 20px 0 25px;
+        }
+
+        h2 {
+            color: #f8fafc;
+            margin: 0 0 25px;
+        }
+
+        nav {
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        a {
+            color: #60a5fa;
+            text-decoration: none;
+        }
+
+        a:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+
         .calculator {
-            /* 
-                Styles for Elements with the "calculator" Class
-                
-                - margin-top: Adds a 30-pixel margin above the calculator section to separate it
-                  from other content.
-            */
-            margin-top: 30px;
+            background-color: #1e293b;
+            max-width: 500px;
+            margin: 30px auto;
+            padding: 30px;
+            border: 1px solid #334155;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
         }
-        
+
         input {
-            /* 
-                Styles for <input> Elements
-                
-                - margin: Adds a 5-pixel margin around input fields for spacing.
-                - padding: Adds a 5-pixel padding inside input fields for better readability.
-            */
-            margin: 5px;
-            padding: 5px;
+            width: 100%;
+            margin: 8px 0;
+            padding: 12px;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            font-size: 16px;
         }
-        
+
+        input::placeholder {
+            color: #94a3b8;
+        }
+
+        input:focus {
+            outline: 2px solid #60a5fa;
+            outline-offset: 2px;
+        }
+
         button {
-            /* 
-                Styles for <button> Elements
-                
-                - padding: Adds 5 pixels of vertical padding and 10 pixels of horizontal padding
-                  inside buttons to make them larger and more clickable.
-            */
-            padding: 5px 10px;
-        }
-        
-        .result {
-            /* 
-                Styles for Elements with the "result" Class
-                
-                - margin-top: Adds a 10-pixel margin above the result display area.
-                - font-weight: Makes the text bold to emphasize the result.
-            */
-            margin-top: 10px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin: 8px 3px;
+            font-size: 15px;
             font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        button:active {
+            background-color: #1e40af;
+        }
+
+        button:focus-visible,
+        a:focus-visible {
+            outline: 2px solid #93c5fd;
+            outline-offset: 3px;
+        }
+
+        .result {
+            background-color: #0f172a;
+            color: #4ade80;
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .result:empty {
+            display: none;
+        }
+
+        .result.success {
+            color: #4ade80;
+        }
+
+        .result.error {
+            color: #f87171;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 25px 12px;
+            }
+
+            .calculator {
+                padding: 20px;
+            }
         }
     </style>
 </head>
@@ -115,7 +188,9 @@
         web page and visible to users.
     -->
     
-    <h1>Hello World</h1>
+
+
+    <h1>Advanced Calculator</h1>
     <!--
         <h1> Tag: Heading
         
@@ -132,13 +207,6 @@
             This section contains the calculator interface, including input fields and buttons.
         -->
         
-        <h2>Calculator</h2>
-        <!--
-            <h2> Tag: Subheading
-            
-            The <h2> element represents a secondary heading, subordinate to <h1>. It introduces the
-            calculator section of the page.
-        -->
         
         <input type="number" id="a" placeholder="First number">
         <!--
@@ -198,7 +266,7 @@
             - "Divide": The text displayed on the button.
         -->
         
-        <div class="result" id="result"></div>
+        <div class="result" id="result" role="status"></div>
         <!--
             <div> Element: Result Display
             
@@ -288,6 +356,7 @@
                         - resultElement.innerText: Updates the text inside the result <div> to display the result.
                     */
                     resultElement.innerText = 'Result: ' + data.result;
+                    resultElement.className = 'result success';
                 } else {
                     /*
                         Error Response Handling
@@ -298,6 +367,7 @@
                         - resultElement.innerText: Updates the text inside the result <div> to display the error message.
                     */
                     resultElement.innerText = 'Error: ' + data.error;
+                    resultElement.className = 'result error';
                 }
             } catch (error) {
                 /*
@@ -311,8 +381,16 @@
                 */
                 console.error('Fetch error:', error);
                 resultElement.innerText = 'Error: ' + error.message;
+                resultElement.className = 'result error';
             }
         }
     </script>
 </body>
+
+<nav style="text-align: center; padding: 15px;">
+    <a href="/register">Register</a>
+    |
+    <a href="/login">Login</a>
+</nav>
+
 </html>

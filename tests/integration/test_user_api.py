@@ -190,3 +190,72 @@ def test_register_database_integrity_error(
     assert response.json()["error"] == (
         "Username or email already exists"
     )
+
+def test_auth_route_aliases(client):
+    payload = sample_user()
+
+    registration = client.post(
+        "/register",
+        json=payload,
+    )
+    assert registration.status_code == 201
+
+    login = client.post(
+        "/login",
+        json={
+            "username": payload["email"],
+            "password": payload["password"],
+        },
+    )
+
+    assert login.status_code == 200
+    assert login.json()["access_token"]
+    assert login.json()["token_type"] == "bearer"
+
+def test_current_user_with_valid_token(client):
+    payload = sample_user()
+
+    registration = client.post(
+        "/register",
+        json=payload,
+    )
+    assert registration.status_code == 201
+
+    login = client.post(
+        "/login",
+        json={
+            "username": payload["email"],
+            "password": payload["password"],
+        },
+    )
+    assert login.status_code == 200
+
+    token = login.json()["access_token"]
+
+    response = client.get(
+        "/users/me",
+        headers={
+            "Authorization": f"Bearer {token}"
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["email"] == payload["email"]
+
+
+def test_current_user_without_token(client):
+    response = client.get("/users/me")
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_current_user_with_invalid_token(client):
+    response = client.get(
+        "/users/me",
+        headers={
+            "Authorization": "Bearer invalid-token"
+        },
+    )
+
+    assert response.status_code == 401

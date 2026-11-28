@@ -7,9 +7,17 @@ from app.models.user import User
 from app.schemas.user import UserLogin, Token
 from app.schemas.base import UserCreate
 from app.schemas.user import UserResponse
+from app.auth.dependencies import get_current_active_user
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
+auth_router = APIRouter(tags=["Authentication"])
+
+@auth_router.post(
+    "/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 
 @router.post(
     "/register",
@@ -40,6 +48,11 @@ def register_user(
             detail="Username or email already exists",
         ) from exc
 
+@auth_router.post(
+    "/login",
+    response_model=Token,
+    status_code=status.HTTP_200_OK,
+)
 
 @router.post(
     "/login",
@@ -64,3 +77,11 @@ def login_user(
         )
 
     return user_data
+
+@router.get("/me", response_model=UserResponse)
+def read_current_user(
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    return current_user
