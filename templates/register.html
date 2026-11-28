@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Register</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            color-scheme: dark;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 30px 20px;
+        }
+
+        .container {
+            background-color: #1e293b;
+            padding: 35px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 450px;
+            border: 1px solid #334155;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #f8fafc;
+            margin-top: 0;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 6px;
+            color: #cbd5e1;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: border-color 0.2s;
+        }
+
+        input::placeholder {
+            color: #94a3b8;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15);
+        }
+
+        small {
+            display: block;
+            color: #94a3b8;
+            font-size: 12px;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+
+        button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 25px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        button:active {
+            background-color: #1e40af;
+        }
+
+        button:focus-visible,
+        a:focus-visible {
+            outline: 2px solid #93c5fd;
+            outline-offset: 3px;
+        }
+
+        a {
+            color: #60a5fa;
+            text-decoration: none;
+        }
+
+        a:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+
+        p {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .container > a {
+            display: block;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        #message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        #message:empty {
+            margin: 0;
+            padding: 0;
+        }
+
+        .success {
+            color: #4ade80;
+            background-color: rgba(34, 197, 94, 0.1);
+            border: 1px solid #166534;
+        }
+
+        .error {
+            color: #f87171;
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid #991b1b;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+    <h1>Create Account</h1>
+
+    <form id="register-form" novalidate>
+
+        <label for="first_name">First Name</label>
+        <input type="text" id="first_name" required>
+
+        <label for="last_name">Last Name</label>
+        <input type="text" id="last_name" required>
+
+        <label for="username">Username</label>
+        <input type="text" id="username" required>
+
+        <label for="email">Email</label>
+        <input type="email" id="email" required>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" required
+               autocomplete="new-password">
+
+        <small>
+            Minimum 6 characters, including uppercase,
+            lowercase and a number.
+        </small>
+
+        <label for="confirm_password">
+            Confirm Password
+        </label>
+        <input type="password" id="confirm_password"
+               autocomplete="new-password" required>
+
+        <button type="submit">Register</button>
+    </form>
+
+    <div id="message" role="status"></div>
+
+    <p>Already have an account? <a href="/login">Login</a></p>
+    <a href="/">Back to Calculator</a>
+</div>
+
+<script>
+    const form = document.getElementById("register-form");
+    const message = document.getElementById("message");
+
+    function showMessage(text, type) {
+        message.textContent = text;
+        message.className = type;
+    }
+
+    form.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const first_name =
+            document.getElementById("first_name").value.trim();
+
+        const last_name =
+            document.getElementById("last_name").value.trim();
+
+        const username =
+            document.getElementById("username").value.trim();
+
+        const emailInput = document.getElementById("email");
+        const email = emailInput.value.trim();
+
+        const password =
+            document.getElementById("password").value;
+
+        const confirmPassword =
+            document.getElementById("confirm_password").value;
+
+        if (!first_name || !last_name || !username) {
+            showMessage("All fields are required.", "error");
+            return;
+        }
+
+        if (username.length < 3) {
+            showMessage(
+                "Username must be at least 3 characters.",
+                "error"
+            );
+            return;
+        }
+
+        if (!email || !emailInput.validity.valid) {
+            showMessage("Enter a valid email address.", "error");
+            return;
+        }
+
+        if (password.length < 6) {
+            showMessage(
+                "Password must be at least 6 characters.",
+                "error"
+            );
+            return;
+        }
+
+        if (!/[A-Z]/.test(password) ||
+            !/[a-z]/.test(password) ||
+            !/[0-9]/.test(password)) {
+
+            showMessage(
+                "Password must contain uppercase, lowercase and a number.",
+                "error"
+            );
+            return;
+        }
+
+        if (password !== confirmPassword) {
+            showMessage("Passwords do not match.", "error");
+            return;
+        }
+
+        try {
+            const response = await fetch("/register", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    first_name,
+                    last_name,
+                    username,
+                    email,
+                    password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showMessage(
+                    "Registration successful!",
+                    "success"
+                );
+                form.reset();
+            } else {
+                showMessage(
+                    data.error || "Registration failed.",
+                    "error"
+                );
+            }
+
+        } catch (error) {
+            showMessage(
+                "Unable to connect to the server.",
+                "error"
+            );
+        }
+    });
+</script>
+</body>
+</html>
