@@ -10,6 +10,13 @@ from app.schemas.user import UserResponse
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
+auth_router = APIRouter(tags=["Authentication"])
+
+@auth_router.post(
+    "/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 
 @router.post(
     "/register",
@@ -40,6 +47,11 @@ def register_user(
             detail="Username or email already exists",
         ) from exc
 
+@auth_router.post(
+    "/login",
+    response_model=Token,
+    status_code=status.HTTP_200_OK,
+)
 
 @router.post(
     "/login",

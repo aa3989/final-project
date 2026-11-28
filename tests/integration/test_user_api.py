@@ -190,3 +190,24 @@ def test_register_database_integrity_error(
     assert response.json()["error"] == (
         "Username or email already exists"
     )
+
+def test_auth_route_aliases(client):
+    payload = sample_user()
+
+    registration = client.post(
+        "/register",
+        json=payload,
+    )
+    assert registration.status_code == 201
+
+    login = client.post(
+        "/login",
+        json={
+            "username": payload["email"],
+            "password": payload["password"],
+        },
+    )
+
+    assert login.status_code == 200
+    assert login.json()["access_token"]
+    assert login.json()["token_type"] == "bearer"
