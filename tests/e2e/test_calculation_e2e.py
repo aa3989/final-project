@@ -1,0 +1,311 @@
+from uuid import uuid4
+
+import pytest
+from playwright.sync_api import expect
+
+
+BASE_URL = "http://localhost:8000"
+
+pytestmark = pytest.mark.e2e
+
+
+def create_test_user(page):
+    """Register a unique user for calculation testing."""
+
+    unique_id = uuid4().hex[:12]
+
+    user = {
+        "first_name": "Test",
+        "last_name": "User",
+        "username": f"user_{unique_id}",
+        "email": f"user_{unique_id}@example.com",
+        "password": "SecurePass123",
+    }
+
+    response = page.request.post(
+        f"{BASE_URL}/register",
+        data=user,
+    )
+
+    assert response.status == 201
+
+    return user
+
+
+def login_user(page, user):
+    """Log in and navigate to the calculation dashboard."""
+
+    page.goto(f"{BASE_URL}/login")
+
+    page.fill("#email", user["email"])
+    page.fill("#password", user["password"])
+
+    page.get_by_role(
+        "button",
+        name="Login",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text("Login successful!")
+
+    page.locator("#calculations-link").click()
+
+    expect(page).to_have_url(
+        f"{BASE_URL}/my-calculations"
+    )
+
+    expect(
+        page.get_by_role(
+            "heading",
+            name="My Calculations",
+            exact=True,
+        )
+    ).to_be_visible()
+
+
+def create_calculation(
+    page, a="10", b="5", operation="Add"
+):
+    """Create a calculation through the dashboard."""
+
+    page.fill("#a", a)
+    page.fill("#b", b)
+    page.select_option("#type", operation)
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text(
+        "Calculation created successfully!"
+    )
+
+
+# ============================================================
+# POSITIVE BREAD END-TO-END TEST
+# ============================================================
+
+def test_calculation_bread(
+    page, fastapi_server, db_session
+):
+    """Verify all five BREAD operations through the UI."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    # Verify that a new user has no calculations.
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+    # ADD
+    create_calculation(page)
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(1)
+
+    row = page.locator("#calculation-list tr").first
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
+
+    calculation_id = row.get_attribute("data-id")
+
+    assert calculation_id is not None
+
+    row = page.locator(
+        f'tr[data-id="{calculation_id}"]'
+    )
+
+    # BROWSE
+    # Refresh to verify persistence in PostgreSQL.
+    page.reload()
+
+    expect(row).to_be_visible()
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
+
+    # READ
+    row.get_by_role(
+        "button",
+        name="View",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#details")
+    ).to_contain_text("Result: 15")
+
+    expect(
+        page.locator("#details")
+    ).to_contain_text(f"ID: {calculation_id}")
+
+    # EDIT
+    row.get_by_role(
+        "button",
+        name="Edit",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#form-title")
+    ).to_have_text("Edit Calculation")
+
+    expect(
+        page.locator("#a")
+    ).to_have_value("10")
+
+    expect(
+        page.locator("#b")
+    ).to_have_value("5")
+
+    expect(
+        page.locator("#type")
+    ).to_have_value("Add")
+
+    page.fill("#a", "20")
+    page.fill("#b", "4")
+
+    page.select_option(
+        "#type", "Multiply"
+    )
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text(
+        "Calculation updated successfully!"
+    )
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("80")
+
+    # Verify no duplicate calculation was created.
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(1)
+
+    # Verify updated values persist.
+    page.reload()
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("80")
+
+    # Create another record to verify deletion isolation.
+    create_calculation(
+        page,
+        a="8",
+        b="5",
+        operation="Multiply",
+    )
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(2)
+
+    # DELETE
+    page.once(
+        "dialog",
+        lambda dialog: dialog.accept(),
+    )
+
+    row.get_by_role(
+        "button",
+        name="Delete",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text(
+        "Calculation deleted successfully!"
+    )
+
+    expect(row).to_have_count(0)
+
+    # Verify that the second calculation remains.
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(1)
+
+    expect(
+        page.locator("#calculation-list tr")
+        .first.locator("td").nth(4)
+    ).to_have_text("40")
+
+    # Verify deletion persists after refreshing.
+    page.reload()
+
+    expect(row).to_have_count(0)
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(1)
+
+    expect(
+        page.locator("#calculation-list tr")
+        .first.locator("td").nth(4)
+    ).to_have_text("40")
+
+
+# ============================================================
+# SUPPORTED CALCULATION OPERATIONS
+# ============================================================
+
+@pytest.mark.parametrize(
+    "a,b,operation,expected",
+    [
+        ("10", "5", "Add", "15"),
+        ("20", "5", "Sub", "15"),
+        ("8", "5", "Multiply", "40"),
+        ("20", "4", "Divide", "5"),
+        ("2.5", "3.5", "Add", "6"),
+        ("-10", "5", "Multiply", "-50"),
+        ("0", "5", "Add", "5"),
+    ],
+)
+def test_calculation_operations(
+    page,
+    fastapi_server,
+    db_session,
+    a,
+    b,
+    operation,
+    expected,
+):
+    """Verify supported operations through the dashboard."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    create_calculation(
+        page,
+        a=a,
+        b=b,
+        operation=operation,
+    )
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(1)
+
+    row = page.locator(
+        "#calculation-list tr"
+    ).first
+
+    expect(
+        row.locator("td").nth(3)
+    ).to_have_text(operation)
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text(expected)
