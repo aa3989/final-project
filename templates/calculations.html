@@ -264,6 +264,8 @@
     const list = document.getElementById("calculation-list");
     const details = document.getElementById("details");
 
+    let editingId = null;
+
     function showMessage(text, type) {
         message.textContent = text;
         message.className = type;
@@ -362,6 +364,13 @@
                     () => viewCalculation(calculation.id)
                 )
             );
+            actions.appendChild(
+                createButton(
+                    "Edit",
+                    () => editCalculation(calculation.id),
+                    "edit"
+                )
+            );            
 
             row.appendChild(actions);
             list.appendChild(row);
@@ -429,18 +438,33 @@
         saveButton.disabled = true;
 
         try {
-            await apiRequest(
-                "/calculations",
-                "POST",
-                {a, b, type}
-            );
+            const isEditing = editingId !== null;
 
-            form.reset();
+            if (isEditing) {
+                await apiRequest(
+                    `/calculations/${editingId}`,
+                    "PUT",
+                    {a, b, type}
+                );
+            } else {
+                await apiRequest(
+                    "/calculations",
+                    "POST",
+                    {a, b, type}
+                );
+            }
+
+            resetForm();
 
             await loadCalculations();
 
+            details.textContent =
+                "Select View to see a calculation.";
+
             showMessage(
-                "Calculation created successfully!",
+                isEditing
+                    ? "Calculation updated successfully!"
+                    : "Calculation created successfully!",
                 "success"
             );
 
@@ -452,12 +476,62 @@
         }
     });
 
+
+    // EDIT - Load an existing calculation into the form
+    async function editCalculation(id) {
+        const calculation = await apiRequest(
+            `/calculations/${id}`
+        );
+
+        editingId = id;
+
+        document.getElementById("a").value = calculation.a;
+        document.getElementById("b").value = calculation.b;
+        document.getElementById("type").value = calculation.type;
+
+        document.getElementById("form-title").textContent =
+            "Edit Calculation";
+
+        document.getElementById("save-button").textContent =
+            "Update Calculation";
+
+        document.getElementById("cancel-edit").hidden = false;
+
+        showMessage("", "");
+
+        form.scrollIntoView({
+            behavior: "smooth"
+        });
+    }
+
+
+    // Reset the form to Add mode
+    function resetForm() {
+        editingId = null;
+
+        form.reset();
+
+        document.getElementById("form-title").textContent =
+            "Add Calculation";
+
+        document.getElementById("save-button").textContent =
+            "Save Calculation";
+
+        document.getElementById("cancel-edit").hidden = true;
+    }
+
     // Load calculation history when the page opens
     if (token) {
         loadCalculations().catch(error => {
             showMessage(error.message, "error");
         });
     }
+    // Cancel the current edit
+    document.getElementById("cancel-edit")
+        .addEventListener("click", () => {
+            resetForm();
+            showMessage("", "");
+        });    
 </script>
 
 </body>
