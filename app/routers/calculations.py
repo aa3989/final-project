@@ -1,4 +1,4 @@
-
+import math
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -42,6 +42,7 @@ def get_owned_calculation(
     return calculation
 
 """Create operation for calculations is implemented below. This endpoint allows users to perform a calculation based on the provided input and save the result in the PostgreSQL database. The add_calculation function takes a CalculationCreate payload, computes the result using the CalculationFactory, and stores the calculation in the database. If any errors occur during the process, appropriate HTTP exceptions are raised."""
+
 @router.post(
     "",
     response_model=CalculationRead,
@@ -50,8 +51,9 @@ def get_owned_calculation(
 def add_calculation(
     payload: CalculationCreate,
     db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_active_user),
 ):
-    """Calculate a result and save it in PostgreSQL."""
+    """Create and save a calculation for the logged-in user."""
 
     try:
         result = CalculationFactory.calculate(
@@ -60,7 +62,11 @@ def add_calculation(
             payload.type,
         )
 
+        if not math.isfinite(result):
+            raise ValueError("Result must be finite")
+
         calculation = Calculation(
+            user_id=current_user.id,
             a=payload.a,
             b=payload.b,
             type=payload.type.value,
@@ -76,9 +82,10 @@ def add_calculation(
     except ValueError as exc:
         db.rollback()
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
 
 """Read operations for calculations are implemented below. These endpoints allow users to retrieve all saved calculations or a specific calculation by its ID. The browse_calculations endpoint returns a list of all calculations, while the read_calculation endpoint retrieves a single calculation based on the provided ID, returning a 404 error if the calculation does not exist."""
 @router.get(
