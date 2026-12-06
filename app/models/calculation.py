@@ -1,3 +1,5 @@
+from sqlalchemy import ForeignKey
+from sqlalchemy.dialects.postgresql import UUID
 from enum import Enum
 
 from sqlalchemy import (
