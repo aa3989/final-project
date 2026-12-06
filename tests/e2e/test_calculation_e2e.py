@@ -588,3 +588,135 @@ def test_calculation_user_isolation(
     expect(
         row.locator("td").nth(4)
     ).to_have_text("15")
+
+
+# ============================================================
+# ERROR RESPONSE TESTS
+# ============================================================
+
+def test_calculation_not_found(
+    page, fastapi_server, db_session
+):
+    """Verify error responses for nonexistent calculations."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    token = page.evaluate(
+        "localStorage.getItem('access_token')"
+    )
+
+    headers = {
+        "Authorization": f"Bearer {token}"
+    }
+
+    url = f"{BASE_URL}/calculations/999999"
+
+    response = page.request.get(
+        url,
+        headers=headers,
+    )
+
+    assert response.status == 404
+
+    response = page.request.put(
+        url,
+        headers=headers,
+        data={
+            "a": 10,
+            "b": 5,
+            "type": "Add",
+        },
+    )
+
+    assert response.status == 404
+
+    response = page.request.delete(
+        url,
+        headers=headers,
+    )
+
+    assert response.status == 404
+
+
+def test_invalid_calculation_update(
+    page, fastapi_server, db_session
+):
+    """Verify that invalid edits preserve the original record."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    create_calculation(page)
+
+    row = page.locator(
+        "#calculation-list tr"
+    ).first
+
+    row.get_by_role(
+        "button", name="Edit", exact=True
+    ).click()
+
+    expect(
+        page.locator("#form-title")
+    ).to_have_text("Edit Calculation")
+
+    page.fill("#a", "20")
+    page.fill("#b", "0")
+    page.select_option("#type", "Divide")
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text("Cannot divide by zero.")
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
+
+    page.reload()
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
+
+
+def test_cancel_calculation_deletion(
+    page, fastapi_server, db_session
+):
+    """Verify that cancelling deletion preserves data."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    create_calculation(page)
+
+    row = page.locator(
+        "#calculation-list tr"
+    ).first
+
+    page.once(
+        "dialog",
+        lambda dialog: dialog.dismiss(),
+    )
+
+    row.get_by_role(
+        "button", name="Delete", exact=True
+    ).click()
+
+    expect(row).to_be_visible()
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
+
+    page.reload()
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(1)
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
