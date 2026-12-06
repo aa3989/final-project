@@ -410,3 +410,181 @@ def test_invalid_api_input(
     expect(
         page.locator("#calculation-list tr")
     ).to_have_count(0)
+
+
+# ============================================================
+# AUTHENTICATION AND AUTHORIZATION
+# ============================================================
+
+def test_unauthorized_access(
+    page, fastapi_server, db_session
+):
+    """Verify that unauthenticated access is rejected."""
+
+    page.goto(f"{BASE_URL}/login")
+
+    page.evaluate(
+        "localStorage.removeItem('access_token')"
+    )
+
+    page.goto(f"{BASE_URL}/my-calculations")
+
+    expect(page).to_have_url(
+        f"{BASE_URL}/login"
+    )
+
+    # Unauthorized Browse request
+    response = page.request.get(
+        f"{BASE_URL}/calculations"
+    )
+
+    assert response.status == 401
+
+    # Unauthorized Add request
+    response = page.request.post(
+        f"{BASE_URL}/calculations",
+        data={
+            "a": 10,
+            "b": 5,
+            "type": "Add",
+        },
+    )
+
+    assert response.status == 401
+
+
+def test_calculation_logout(
+    page, fastapi_server, db_session
+):
+    """Verify that logout removes dashboard access."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    create_calculation(page)
+
+    page.locator("#logout").click()
+
+    expect(page).to_have_url(
+        f"{BASE_URL}/login"
+    )
+
+    token = page.evaluate(
+        "localStorage.getItem('access_token')"
+    )
+
+    assert token is None
+
+    page.goto(f"{BASE_URL}/my-calculations")
+
+    expect(page).to_have_url(
+        f"{BASE_URL}/login"
+    )
+
+
+def test_calculation_user_isolation(
+    page, fastapi_server, db_session
+):
+    """Verify that users cannot access another user's data."""
+
+    # Register and authenticate the first user.
+    first_user = create_test_user(page)
+    login_user(page, first_user)
+
+    create_calculation(page)
+
+    row = page.locator(
+        "#calculation-list tr"
+    ).first
+
+    calculation_id = row.get_attribute("data-id")
+
+    assert calculation_id is not None
+
+    # Logout the first user.
+    page.locator("#logout").click()
+
+    expect(page).to_have_url(
+        f"{BASE_URL}/login"
+    )
+
+    # Register and authenticate the second user.
+    second_user = create_test_user(page)
+    login_user(page, second_user)
+
+    token = page.evaluate(
+        "localStorage.getItem('access_token')"
+    )
+
+    assert token is not None
+
+    headers = {
+        "Authorization": f"Bearer {token}"
+    }
+
+    # BROWSE - Second user cannot see first user's data.
+    response = page.request.get(
+        f"{BASE_URL}/calculations",
+        headers=headers,
+    )
+
+    assert response.status == 200
+    assert response.json() == []
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+    url = (
+        f"{BASE_URL}/calculations/{calculation_id}"
+    )
+
+    # READ - Cannot retrieve first user's calculation.
+    response = page.request.get(
+        url,
+        headers=headers,
+    )
+
+    assert response.status == 404
+
+    # EDIT - Cannot modify first user's calculation.
+    response = page.request.put(
+        url,
+        headers=headers,
+        data={
+            "a": 100,
+            "b": 5,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status == 404
+
+    # DELETE - Cannot remove first user's calculation.
+    response = page.request.delete(
+        url,
+        headers=headers,
+    )
+
+    assert response.status == 404
+
+    # Logout the second user.
+    page.locator("#logout").click()
+
+    expect(page).to_have_url(
+        f"{BASE_URL}/login"
+    )
+
+    # Login again as the original owner.
+    login_user(page, first_user)
+
+    # Verify original calculation remains unchanged.
+    row = page.locator(
+        f'tr[data-id="{calculation_id}"]'
+    )
+
+    expect(row).to_be_visible()
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("15")
