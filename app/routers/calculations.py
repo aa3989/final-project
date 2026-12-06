@@ -9,6 +9,8 @@ from app.schemas.calculation import (
     CalculationRead,
 )
 from app.operations.factory import CalculationFactory
+from app.auth.dependencies import get_current_active_user
+from app.schemas.user import UserResponse
 
 router = APIRouter(
     prefix="/calculations",
@@ -62,11 +64,13 @@ def add_calculation(
 )
 def browse_calculations(
     db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_active_user)
 ):
-    """Retrieve all saved calculations."""
+    """Retrieve all calculations belonging to the logged-in user."""
 
     calculations = (
         db.query(Calculation)
+        .filter(Calculation.user_id == current_user.id)
         .order_by(Calculation.id.asc())
         .all()
     )
