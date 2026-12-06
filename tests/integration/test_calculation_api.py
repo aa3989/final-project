@@ -411,3 +411,44 @@ def test_update_calculation_factory_error(
     assert response.json()["error"] == (
         "Update calculation failed"
     )
+
+
+# ============================================================
+# UNAUTHORIZED ACCESS
+# ============================================================
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/calculations"),
+        ("GET", "/calculations/1"),
+        ("POST", "/calculations"),
+        ("PUT", "/calculations/1"),
+        ("DELETE", "/calculations/1"),
+    ],
+)
+@pytest.mark.parametrize(
+    "authorization",
+    [None, "Bearer invalid-token"],
+)
+def test_unauthorized_calculations(
+    client, method, path, authorization
+):
+    """Reject requests with missing or invalid JWT tokens."""
+
+    client.headers.pop("Authorization", None)
+
+    if authorization is not None:
+        client.headers["Authorization"] = authorization
+
+    if method in ("POST", "PUT"):
+        response = client.request(
+            method,
+            path,
+            json=sample_calculation(),
+        )
+    else:
+        response = client.request(method, path)
+
+    assert response.status_code == 401
+    assert "error" in response.json()
