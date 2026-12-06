@@ -1,6 +1,6 @@
-
 """Unit tests for database session and initialization helpers."""
 import runpy
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from app import database
@@ -65,24 +65,20 @@ def test_drop_db_removes_tables():
         )
 
 
-def test_database_init_module_entrypoint(monkeypatch):
+
+
+def test_database_init_module_entrypoint():
     """Cover database initialization when run as __main__."""
 
-    from app.database import Base
+    module_path = Path(database_init.__file__)
 
-    # Prevent actual database table creation.
-    calls = []
+    with patch("sqlalchemy.schema.MetaData.create_all") as mock_create_all:
 
-    def mock_create_all(*args, **kwargs):
-        calls.append(True)
+        module_globals = runpy.run_path(
+            str(module_path),
+            run_name="__main__",
+        )
 
-    monkeypatch.setattr(Base.metadata, "create_all", mock_create_all)
-
-    # Execute the module as if using:
-    # python -m app.database_init
-    runpy.run_module(
-        "app.database_init",
-        run_name="__main__",
-    )
-
-    assert calls == [True]
+        mock_create_all.assert_called_once_with(
+            bind=module_globals["engine"]
+        )

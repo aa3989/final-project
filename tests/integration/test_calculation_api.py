@@ -3,6 +3,7 @@
 import pytest
 
 from app.models.calculation import Calculation
+from app.models.user import User
 from app.operations.factory import CalculationFactory
 
 def sample_calculation():
@@ -14,11 +15,30 @@ def sample_calculation():
     }
 
 
+@pytest.fixture(autouse=True)
+def authenticate_client(client, test_user):
+    """Authenticate calculation API requests."""
+
+    token = User.create_access_token(
+        {"sub": str(test_user.id)}
+    )
+
+    client.headers.update({
+        "Authorization": f"Bearer {token}"
+    })
+
+    yield
+
+    client.headers.pop("Authorization", None)
+
+
 # ============================================================
 # ADD - POST /calculations
 # ============================================================
 
-def test_create_calculation(client, db_session):
+
+
+def test_create_calculation(client, db_session, test_user):
     """Create a calculation and verify database persistence."""
 
     response = client.post(
@@ -31,6 +51,7 @@ def test_create_calculation(client, db_session):
     data = response.json()
 
     assert "id" in data
+    assert data["user_id"] == str(test_user.id)
     assert data["a"] == 10.0
     assert data["b"] == 5.0
     assert data["type"] == "Add"
@@ -41,14 +62,15 @@ def test_create_calculation(client, db_session):
     assert stored is not None
     assert stored.result == 15.0
     assert stored.type == "Add"
+    assert stored.user_id == test_user.id
 
 
 # ============================================================
 # BROWSE - GET /calculations
 # ============================================================
 
-def test_browse_calculations(client):
-    """Retrieve all saved calculations."""
+def test_browse_calculations(client, test_user):
+    """Retrieve calculations belonging to the logged-in user."""
 
     first = client.post(
         "/calculations",
@@ -71,7 +93,10 @@ def test_browse_calculations(client):
 
     assert isinstance(data, list)
     assert len(data) == 2
-
+    assert all(
+        item["user_id"] == str(test_user.id)
+        for item in data
+    )    
     ids = {item["id"] for item in data}
 
     assert first.json()["id"] in ids
@@ -82,7 +107,7 @@ def test_browse_calculations(client):
 # READ - GET /calculations/{id}
 # ============================================================
 
-def test_read_calculation(client):
+def test_read_calculation(client, test_user):
     """Retrieve one calculation by its ID."""
 
     created = client.post(
@@ -102,6 +127,7 @@ def test_read_calculation(client):
     data = response.json()
 
     assert data["id"] == calculation_id
+    assert data["user_id"] == str(test_user.id)
     assert data["a"] == 10.0
     assert data["b"] == 5.0
     assert data["type"] == "Add"
@@ -112,7 +138,7 @@ def test_read_calculation(client):
 # EDIT - PUT /calculations/{id}
 # ============================================================
 
-def test_update_calculation(client, db_session):
+def test_update_calculation(client, db_session, test_user):
     """Update calculation inputs and recompute the result."""
 
     created = client.post(
@@ -137,6 +163,7 @@ def test_update_calculation(client, db_session):
     data = response.json()
 
     assert data["id"] == calculation_id
+    assert data["user_id"] == str(test_user.id)
     assert data["a"] == 20.0
     assert data["b"] == 4.0
     assert data["type"] == "Divide"
@@ -149,6 +176,7 @@ def test_update_calculation(client, db_session):
     assert stored is not None
     assert stored.type == "Divide"
     assert stored.result == 5.0
+    assert stored.user_id == test_user.id
 
 
 # ============================================================
@@ -383,3 +411,226 @@ def test_update_calculation_factory_error(
     assert response.json()["error"] == (
         "Update calculation failed"
     )
+
+
+# ============================================================
+# UNAUTHORIZED ACCESS
+# ============================================================
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/calculations"),
+        ("GET", "/calculations/1"),
+        ("POST", "/calculations"),
+        ("PUT", "/calculations/1"),
+        ("DELETE", "/calculations/1"),
+    ],
+)
+@pytest.mark.parametrize(
+    "authorization",
+    [None, "Bearer invalid-token"],
+)
+def test_unauthorized_calculations(
+    client, method, path, authorization
+):
+    """Reject requests with missing or invalid JWT tokens."""
+
+    client.headers.pop("Authorization", None)
+
+    if authorization is not None:
+        client.headers["Authorization"] = authorization
+
+    if method in ("POST", "PUT"):
+        response = client.request(
+            method,
+            path,
+            json=sample_calculation(),
+        )
+    else:
+        response = client.request(method, path)
+
+    assert response.status_code == 401
+    assert "error" in response.json()
+
+
+# ============================================================
+# USER OWNERSHIP AND DATA ISOLATION
+# ============================================================
+
+@pytest.mark.parametrize(
+    "seed_users", [1], indirect=True
+)
+def test_calculation_user_isolation(
+    client, test_user, seed_users
+):
+    """Users cannot access another user's calculations."""
+
+    # Save the first user's authorization header.
+    owner_authorization = client.headers["Authorization"]
+
+    # Create a calculation as the first user.
+    created = client.post(
+        "/calculations",
+        json=sample_calculation(),
+    )
+
+    assert created.status_code == 201
+
+    calculation_id = created.json()["id"]
+
+    assert created.json()["user_id"] == str(test_user.id)
+
+    # Authenticate as the second user.
+    second_user = seed_users[0]
+
+    second_token = User.create_access_token(
+        {"sub": str(second_user.id)}
+    )
+
+    client.headers["Authorization"] = (
+        f"Bearer {second_token}"
+    )
+
+    # BROWSE - First user's calculations must not appear.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+    # ADD - Second user creates their own calculation.
+    second_calculation = client.post(
+        "/calculations",
+        json={
+            "a": 8.0,
+            "b": 5.0,
+            "type": "Multiply",
+        },
+    )
+
+    assert second_calculation.status_code == 201
+
+    assert second_calculation.json()["user_id"] == str(
+        second_user.id
+    )
+
+    # BROWSE - Only the second user's calculation appears.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    assert response.json()[0]["id"] == (
+        second_calculation.json()["id"]
+    )
+
+    # READ - Cannot read the first user's calculation.
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 404
+
+    # EDIT - Cannot update the first user's calculation.
+    response = client.put(
+        f"/calculations/{calculation_id}",
+        json={
+            "a": 100.0,
+            "b": 5.0,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status_code == 404
+
+    # DELETE - Cannot delete the first user's calculation.
+    response = client.delete(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 404
+
+    # Switch back to the first user.
+    client.headers["Authorization"] = owner_authorization
+
+    # Verify the original calculation remains unchanged.
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["result"] == 15.0
+    assert response.json()["type"] == "Add"
+
+    # Verify the first user only sees their own calculation.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["id"] == calculation_id
+
+
+# ============================================================
+# NONFINITE CALCULATION RESULTS
+# ============================================================
+
+def test_create_nonfinite_calculation(client):
+    """Reject calculation results that overflow."""
+
+    response = client.post(
+        "/calculations",
+        json={
+            "a": 1e308,
+            "b": 1e308,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == (
+        "Result must be finite"
+    )
+
+    # Verify the invalid calculation was not saved.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_update_nonfinite_calculation(client):
+    """Reject overflow without changing existing data."""
+
+    created = client.post(
+        "/calculations",
+        json=sample_calculation(),
+    )
+
+    assert created.status_code == 201
+
+    calculation_id = created.json()["id"]
+
+    response = client.put(
+        f"/calculations/{calculation_id}",
+        json={
+            "a": 1e308,
+            "b": 1e308,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == (
+        "Result must be finite"
+    )
+
+    # Verify that the original calculation is unchanged.
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["a"] == 10.0
+    assert response.json()["b"] == 5.0
+    assert response.json()["type"] == "Add"
+    assert response.json()["result"] == 15.0

@@ -23,7 +23,7 @@ from app.schemas.calculation import (
     ],
 )
 def test_save_calculation(
-    db_session, operation, a, b, expected
+   db_session, test_user, operation, a, b, expected
 ):
     data = CalculationCreate(
         a=a,
@@ -38,6 +38,7 @@ def test_save_calculation(
     )
 
     record = Calculation(
+        user_id=test_user.id,
         a=data.a,
         b=data.b,
         type=data.type.value,
@@ -49,6 +50,7 @@ def test_save_calculation(
     db_session.refresh(record)
 
     assert record.id is not None
+    assert record.user_id == test_user.id
     assert record.a == pytest.approx(a)
     assert record.b == pytest.approx(b)
     assert record.type == operation
@@ -64,8 +66,9 @@ def test_save_calculation(
     assert stored.result == pytest.approx(expected)
 
 
-def test_calculation_read_schema(db_session):
+def test_calculation_read_schema(db_session,test_user):
     record = Calculation(
+        user_id=test_user.id,
         a=20,
         b=4,
         type="Divide",
@@ -79,6 +82,7 @@ def test_calculation_read_schema(db_session):
     response = CalculationRead.model_validate(record)
 
     assert response.id == record.id
+    assert response.user_id == test_user.id
     assert response.a == 20
     assert response.b == 4
     assert response.type.value == "Divide"
@@ -95,9 +99,10 @@ def test_calculation_read_schema(db_session):
     ],
 )
 def test_database_rejects_invalid_calculation(
-    db_session, operation, a, b, result
+    db_session, test_user, operation, a, b, result
 ):
     record = Calculation(
+        user_id=test_user.id,
         a=a,
         b=b,
         type=operation,

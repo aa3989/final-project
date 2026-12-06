@@ -1,0 +1,591 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Calculations</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            color-scheme: dark;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 30px 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            padding: 30px;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1, h2 {
+            color: #f8fafc;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 6px;
+            color: #cbd5e1;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #60a5fa;
+        }
+
+        button {
+            padding: 12px 18px;
+            margin-top: 15px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button.edit {
+            background-color: #b45309;
+        }
+
+        button.delete {
+            background-color: #dc2626;
+        }
+
+        #logout {
+            background-color: #475569;
+        }
+
+        #cancel-edit {
+            background-color: #64748b;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+
+        th {
+            background-color: #0f172a;
+            color: #cbd5e1;
+        }
+
+        td button {
+            margin: 3px;
+            padding: 8px 12px;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #4ade80;
+        }
+
+        .error {
+            color: #f87171;
+        }
+
+        #details {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #334155;
+            margin: 25px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>My Calculations</h1>
+
+        <button type="button" id="logout">
+            Logout
+        </button>
+    </div>
+
+    <hr>
+
+    <h2 id="form-title">Add Calculation</h2>
+
+    <form id="calculation-form">
+
+        <label for="a">First Operand</label>
+
+        <input
+            type="number"
+            id="a"
+            step="any"
+            placeholder="Enter first number"
+            required
+        >
+
+        <label for="b">Second Operand</label>
+
+        <input
+            type="number"
+            id="b"
+            step="any"
+            placeholder="Enter second number"
+            required
+        >
+
+        <label for="type">Operation</label>
+
+        <select id="type" required>
+            <option value="Add">Addition</option>
+            <option value="Sub">Subtraction</option>
+            <option value="Multiply">Multiplication</option>
+            <option value="Divide">Division</option>
+        </select>
+
+        <button type="submit" id="save-button">
+            Save Calculation
+        </button>
+
+        <button type="button" id="cancel-edit" hidden>
+            Cancel Edit
+        </button>
+
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <hr>
+
+    <h2>Calculation Details</h2>
+
+    <p id="details">
+        Select View to see a calculation.
+    </p>
+
+    <hr>
+
+    <h2>Calculation History</h2>
+
+    <div class="table-wrapper">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Operand A</th>
+                    <th>Operand B</th>
+                    <th>Operation</th>
+                    <th>Result</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="calculation-list">
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+    const token = localStorage.getItem("access_token");
+
+    if (!token) {
+        window.location.replace("/login");
+    }
+
+    const form = document.getElementById("calculation-form");
+    const message = document.getElementById("message");
+    const list = document.getElementById("calculation-list");
+    const details = document.getElementById("details");
+
+    let editingId = null;
+
+    function showMessage(text, type) {
+        message.textContent = text;
+        message.className = type;
+    }
+
+    // Send authenticated requests to the backend
+    async function apiRequest(url, method = "GET", data = null) {
+        const options = {
+            method: method,
+            headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+            }
+        };
+
+        if (data !== null) {
+            options.body = JSON.stringify(data);
+        }
+
+        const response = await fetch(url, options);
+
+        if (response.status === 401) {
+            localStorage.removeItem("access_token");
+            window.location.replace("/login");
+            throw new Error("Please log in again.");
+        }
+
+        if (response.status === 204) {
+            return null;
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error ||
+                result.detail ||
+                "Request failed."
+            );
+        }
+
+        return result;
+    }
+
+    // Create action buttons
+    function createButton(label, callback, className = "") {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.textContent = label;
+        button.className = className;
+
+        button.addEventListener("click", async () => {
+            try {
+                await callback();
+            } catch (error) {
+                showMessage(error.message, "error");
+            }
+        });
+
+        return button;
+    }
+
+    // BROWSE - Retrieve all user calculations
+    async function loadCalculations() {
+        const calculations = await apiRequest("/calculations");
+
+        list.replaceChildren();
+
+        for (const calculation of calculations) {
+            const row = document.createElement("tr");
+
+            row.dataset.id = calculation.id;
+
+            const values = [
+                calculation.id,
+                calculation.a,
+                calculation.b,
+                calculation.type,
+                calculation.result
+            ];
+
+            for (const value of values) {
+                const cell = document.createElement("td");
+
+                cell.textContent = value;
+
+                row.appendChild(cell);
+            }
+
+            const actions = document.createElement("td");
+
+            actions.appendChild(
+                createButton(
+                    "View",
+                    () => viewCalculation(calculation.id)
+                )
+            );
+            actions.appendChild(
+                createButton(
+                    "Edit",
+                    () => editCalculation(calculation.id),
+                    "edit"
+                )
+            );
+            actions.appendChild(
+                createButton(
+                    "Delete",
+                    () => deleteCalculation(calculation.id),
+                    "delete"
+                )
+            );            
+
+            row.appendChild(actions);
+            list.appendChild(row);
+        }
+    }
+
+    // READ - Retrieve a specific calculation
+    async function viewCalculation(id) {
+        const calculation = await apiRequest(
+            `/calculations/${id}`
+        );
+
+        details.textContent =
+            `ID: ${calculation.id} | ` +
+            `Operation: ${calculation.type} | ` +
+            `Operand A: ${calculation.a} | ` +
+            `Operand B: ${calculation.b} | ` +
+            `Result: ${calculation.result}`;
+    }
+
+    // ADD - Create a new calculation
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const rawA = document.getElementById("a").value;
+        const rawB = document.getElementById("b").value;
+
+        const a = Number(rawA);
+        const b = Number(rawB);
+
+        const type = document.getElementById("type").value;
+
+        // Validate numeric operands
+        if (
+            !rawA ||
+            !rawB ||
+            !Number.isFinite(a) ||
+            !Number.isFinite(b)
+        ) {
+            showMessage("Enter valid numbers.", "error");
+            return;
+        }
+
+        // Validate operation type
+        const validOperations = [
+            "Add",
+            "Sub",
+            "Multiply",
+            "Divide"
+        ];
+
+        if (!validOperations.includes(type)) {
+            showMessage("Invalid operation.", "error");
+            return;
+        }
+
+        // Prevent division by zero
+        if (type === "Divide" && b === 0) {
+            showMessage("Cannot divide by zero.", "error");
+            return;
+        }
+
+        const saveButton = document.getElementById("save-button");
+
+        saveButton.disabled = true;
+
+        try {
+            const isEditing = editingId !== null;
+
+            if (isEditing) {
+                await apiRequest(
+                    `/calculations/${editingId}`,
+                    "PUT",
+                    {a, b, type}
+                );
+            } else {
+                await apiRequest(
+                    "/calculations",
+                    "POST",
+                    {a, b, type}
+                );
+            }
+
+            resetForm();
+
+            await loadCalculations();
+
+            details.textContent =
+                "Select View to see a calculation.";
+
+            showMessage(
+                isEditing
+                    ? "Calculation updated successfully!"
+                    : "Calculation created successfully!",
+                "success"
+            );
+
+        } catch (error) {
+            showMessage(error.message, "error");
+
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+
+    // EDIT - Load an existing calculation into the form
+    async function editCalculation(id) {
+        const calculation = await apiRequest(
+            `/calculations/${id}`
+        );
+
+        editingId = id;
+
+        document.getElementById("a").value = calculation.a;
+        document.getElementById("b").value = calculation.b;
+        document.getElementById("type").value = calculation.type;
+
+        document.getElementById("form-title").textContent =
+            "Edit Calculation";
+
+        document.getElementById("save-button").textContent =
+            "Update Calculation";
+
+        document.getElementById("cancel-edit").hidden = false;
+
+        showMessage("", "");
+
+        form.scrollIntoView({
+            behavior: "smooth"
+        });
+    }
+
+
+    // Reset the form to Add mode
+    function resetForm() {
+        editingId = null;
+
+        form.reset();
+
+        document.getElementById("form-title").textContent =
+            "Add Calculation";
+
+        document.getElementById("save-button").textContent =
+            "Save Calculation";
+
+        document.getElementById("cancel-edit").hidden = true;
+    }
+
+    // DELETE - Remove an existing calculation
+    async function deleteCalculation(id) {
+        const confirmed = confirm(
+            "Are you sure you want to delete this calculation?"
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        await apiRequest(
+            `/calculations/${id}`,
+            "DELETE"
+        );
+
+        // Reset the form if the deleted calculation is being edited
+        if (editingId === id) {
+            resetForm();
+        }
+
+        // Clear calculation details
+        details.textContent =
+            "Select View to see a calculation.";
+
+        // Refresh calculation history
+        await loadCalculations();
+
+        showMessage(
+            "Calculation deleted successfully!",
+            "success"
+        );
+    }
+   
+    // Load calculation history when the page opens
+    if (token) {
+        loadCalculations().catch(error => {
+            showMessage(error.message, "error");
+        });
+    }
+    // Cancel the current edit
+    document.getElementById("cancel-edit")
+        .addEventListener("click", () => {
+            resetForm();
+            showMessage("", "");
+        });   
+    // Logout the current user
+    document.getElementById("logout")
+        .addEventListener("click", () => {
+            localStorage.removeItem("access_token");
+
+            window.location.replace("/login");
+        });
+    // Recheck authentication when returning to the page
+    window.addEventListener("pageshow", () => {
+        if (localStorage.getItem("access_token") !== token) {
+            window.location.replace("/login");
+        }
+    });        
+</script>
+
+</body>
+</html>
