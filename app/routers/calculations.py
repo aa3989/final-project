@@ -139,16 +139,15 @@ def update_calculation(
     calculation_id: int,
     payload: CalculationCreate,
     db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_active_user),
 ):
-    """Update an existing calculation and recompute result."""
+    """Update a calculation belonging to the logged-in user."""
 
-    calculation = db.get(Calculation, calculation_id)
-
-    if calculation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Calculation not found",
-        )
+    calculation = get_owned_calculation(
+        calculation_id,
+        current_user.id,
+        db,
+    )
 
     try:
         new_result = CalculationFactory.calculate(
@@ -156,6 +155,9 @@ def update_calculation(
             payload.b,
             payload.type,
         )
+
+        if not math.isfinite(new_result):
+            raise ValueError("Result must be finite")
 
         calculation.a = payload.a
         calculation.b = payload.b
@@ -173,6 +175,7 @@ def update_calculation(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
 
 
 
