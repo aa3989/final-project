@@ -1,8 +1,14 @@
-# app/models/calculation.py
-
 from enum import Enum
 
-from sqlalchemy import Column, Float, Integer, String, CheckConstraint
+from sqlalchemy import (
+    Column,
+    Float,
+    Integer,
+    String,
+    CheckConstraint,
+    ForeignKey,
+)
+from sqlalchemy.dialects.postgresql import UUID
 
 from app.database import Base
 
@@ -18,6 +24,14 @@ class Calculation(Base):
     __tablename__ = "calculations"
 
     id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
     a = Column(Float, nullable=False)
     b = Column(Float, nullable=False)
     type = Column(String(20), nullable=False)
