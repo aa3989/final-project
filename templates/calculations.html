@@ -252,5 +252,143 @@
 
 </div>
 
+<script>
+    const token = localStorage.getItem("access_token");
+
+    if (!token) {
+        window.location.replace("/login");
+    }
+
+    const form = document.getElementById("calculation-form");
+    const message = document.getElementById("message");
+    const list = document.getElementById("calculation-list");
+    const details = document.getElementById("details");
+
+    function showMessage(text, type) {
+        message.textContent = text;
+        message.className = type;
+    }
+
+    // Send authenticated requests to the backend
+    async function apiRequest(url, method = "GET", data = null) {
+        const options = {
+            method: method,
+            headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+            }
+        };
+
+        if (data !== null) {
+            options.body = JSON.stringify(data);
+        }
+
+        const response = await fetch(url, options);
+
+        if (response.status === 401) {
+            localStorage.removeItem("access_token");
+            window.location.replace("/login");
+            throw new Error("Please log in again.");
+        }
+
+        if (response.status === 204) {
+            return null;
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error ||
+                result.detail ||
+                "Request failed."
+            );
+        }
+
+        return result;
+    }
+
+    // Create action buttons
+    function createButton(label, callback, className = "") {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.textContent = label;
+        button.className = className;
+
+        button.addEventListener("click", async () => {
+            try {
+                await callback();
+            } catch (error) {
+                showMessage(error.message, "error");
+            }
+        });
+
+        return button;
+    }
+
+    // BROWSE - Retrieve all user calculations
+    async function loadCalculations() {
+        const calculations = await apiRequest("/calculations");
+
+        list.replaceChildren();
+
+        for (const calculation of calculations) {
+            const row = document.createElement("tr");
+
+            row.dataset.id = calculation.id;
+
+            const values = [
+                calculation.id,
+                calculation.a,
+                calculation.b,
+                calculation.type,
+                calculation.result
+            ];
+
+            for (const value of values) {
+                const cell = document.createElement("td");
+
+                cell.textContent = value;
+
+                row.appendChild(cell);
+            }
+
+            const actions = document.createElement("td");
+
+            actions.appendChild(
+                createButton(
+                    "View",
+                    () => viewCalculation(calculation.id)
+                )
+            );
+
+            row.appendChild(actions);
+            list.appendChild(row);
+        }
+    }
+
+    // READ - Retrieve a specific calculation
+    async function viewCalculation(id) {
+        const calculation = await apiRequest(
+            `/calculations/${id}`
+        );
+
+        details.textContent =
+            `ID: ${calculation.id} | ` +
+            `Operation: ${calculation.type} | ` +
+            `Operand A: ${calculation.a} | ` +
+            `Operand B: ${calculation.b} | ` +
+            `Result: ${calculation.result}`;
+    }
+
+    // Load calculation history when the page opens
+    if (token) {
+        loadCalculations().catch(error => {
+            showMessage(error.message, "error");
+        });
+    }
+</script>
+
 </body>
 </html>
