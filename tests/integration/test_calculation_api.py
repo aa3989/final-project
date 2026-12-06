@@ -452,3 +452,119 @@ def test_unauthorized_calculations(
 
     assert response.status_code == 401
     assert "error" in response.json()
+
+
+# ============================================================
+# USER OWNERSHIP AND DATA ISOLATION
+# ============================================================
+
+@pytest.mark.parametrize(
+    "seed_users", [1], indirect=True
+)
+def test_calculation_user_isolation(
+    client, test_user, seed_users
+):
+    """Users cannot access another user's calculations."""
+
+    # Save the first user's authorization header.
+    owner_authorization = client.headers["Authorization"]
+
+    # Create a calculation as the first user.
+    created = client.post(
+        "/calculations",
+        json=sample_calculation(),
+    )
+
+    assert created.status_code == 201
+
+    calculation_id = created.json()["id"]
+
+    assert created.json()["user_id"] == str(test_user.id)
+
+    # Authenticate as the second user.
+    second_user = seed_users[0]
+
+    second_token = User.create_access_token(
+        {"sub": str(second_user.id)}
+    )
+
+    client.headers["Authorization"] = (
+        f"Bearer {second_token}"
+    )
+
+    # BROWSE - First user's calculations must not appear.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+    # ADD - Second user creates their own calculation.
+    second_calculation = client.post(
+        "/calculations",
+        json={
+            "a": 8.0,
+            "b": 5.0,
+            "type": "Multiply",
+        },
+    )
+
+    assert second_calculation.status_code == 201
+
+    assert second_calculation.json()["user_id"] == str(
+        second_user.id
+    )
+
+    # BROWSE - Only the second user's calculation appears.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    assert response.json()[0]["id"] == (
+        second_calculation.json()["id"]
+    )
+
+    # READ - Cannot read the first user's calculation.
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 404
+
+    # EDIT - Cannot update the first user's calculation.
+    response = client.put(
+        f"/calculations/{calculation_id}",
+        json={
+            "a": 100.0,
+            "b": 5.0,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status_code == 404
+
+    # DELETE - Cannot delete the first user's calculation.
+    response = client.delete(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 404
+
+    # Switch back to the first user.
+    client.headers["Authorization"] = owner_authorization
+
+    # Verify the original calculation remains unchanged.
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["result"] == 15.0
+    assert response.json()["type"] == "Add"
+
+    # Verify the first user only sees their own calculation.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["id"] == calculation_id
