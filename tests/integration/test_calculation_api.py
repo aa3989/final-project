@@ -568,3 +568,69 @@ def test_calculation_user_isolation(
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["id"] == calculation_id
+
+
+# ============================================================
+# NONFINITE CALCULATION RESULTS
+# ============================================================
+
+def test_create_nonfinite_calculation(client):
+    """Reject calculation results that overflow."""
+
+    response = client.post(
+        "/calculations",
+        json={
+            "a": 1e308,
+            "b": 1e308,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == (
+        "Result must be finite"
+    )
+
+    # Verify the invalid calculation was not saved.
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_update_nonfinite_calculation(client):
+    """Reject overflow without changing existing data."""
+
+    created = client.post(
+        "/calculations",
+        json=sample_calculation(),
+    )
+
+    assert created.status_code == 201
+
+    calculation_id = created.json()["id"]
+
+    response = client.put(
+        f"/calculations/{calculation_id}",
+        json={
+            "a": 1e308,
+            "b": 1e308,
+            "type": "Multiply",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == (
+        "Result must be finite"
+    )
+
+    # Verify that the original calculation is unchanged.
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["a"] == 10.0
+    assert response.json()["b"] == 5.0
+    assert response.json()["type"] == "Add"
+    assert response.json()["result"] == 15.0
