@@ -309,3 +309,104 @@ def test_calculation_operations(
     expect(
         row.locator("td").nth(4)
     ).to_have_text(expected)
+
+
+# ============================================================
+# NEGATIVE PLAYWRIGHT E2E TESTS
+# ============================================================
+
+def test_division_by_zero(
+    page, fastapi_server, db_session
+):
+    """Verify client-side division-by-zero validation."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    page.fill("#a", "10")
+    page.fill("#b", "0")
+    page.select_option("#type", "Divide")
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text("Cannot divide by zero.")
+
+    expect(
+        page.locator("#message")
+    ).to_have_class("error")
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    "a,b,missing_field",
+    [
+        ("", "5", "#a"),
+        ("10", "", "#b"),
+    ],
+)
+def test_missing_operand(
+    page, fastapi_server, db_session,
+    a, b, missing_field
+):
+    """Verify that both operands are required."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    page.fill("#a", a)
+    page.fill("#b", b)
+
+    page.locator("#save-button").click()
+
+    assert page.locator(missing_field).evaluate(
+        "(element) => element.validity.valueMissing"
+    )
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"a": "invalid", "b": 5, "type": "Add"},
+        {"a": 10, "b": 5, "type": "Power"},
+        {"a": 10, "b": 0, "type": "Divide"},
+    ],
+)
+def test_invalid_api_input(
+    page, fastapi_server, db_session, payload
+):
+    """Verify backend rejection of invalid inputs."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    token = page.evaluate(
+        "localStorage.getItem('access_token')"
+    )
+
+    assert token is not None
+
+    response = page.request.post(
+        f"{BASE_URL}/calculations",
+        headers={
+            "Authorization": f"Bearer {token}"
+        },
+        data=payload,
+    )
+
+    assert response.status == 400
+    assert "error" in response.json()
+
+    page.reload()
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
