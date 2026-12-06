@@ -1,5 +1,5 @@
 # app/schemas/calculation.py
-
+from uuid import UUID
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -25,6 +25,7 @@ class CalculationCreate(BaseModel):
 
 class CalculationRead(BaseModel):
     id: int
+    user_id: UUID
     a: float
     b: float
     type: CalculationType
