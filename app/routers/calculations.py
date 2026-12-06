@@ -187,17 +187,17 @@ def update_calculation(
 def delete_calculation(
     calculation_id: int,
     db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_active_user),
 ):
-    """Delete a calculation by its ID."""
+    """Delete a calculation belonging to the logged-in user."""
 
-    calculation = db.get(Calculation, calculation_id)
-
-    if calculation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Calculation not found",
-        )
+    calculation = get_owned_calculation(
+        calculation_id,
+        current_user.id,
+        db,
+    )
 
     db.delete(calculation)
     db.commit()
+
 
