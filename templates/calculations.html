@@ -370,6 +370,13 @@
                     () => editCalculation(calculation.id),
                     "edit"
                 )
+            );
+            actions.appendChild(
+                createButton(
+                    "Delete",
+                    () => deleteCalculation(calculation.id),
+                    "delete"
+                )
             );            
 
             row.appendChild(actions);
@@ -520,6 +527,39 @@
         document.getElementById("cancel-edit").hidden = true;
     }
 
+    // DELETE - Remove an existing calculation
+    async function deleteCalculation(id) {
+        const confirmed = confirm(
+            "Are you sure you want to delete this calculation?"
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        await apiRequest(
+            `/calculations/${id}`,
+            "DELETE"
+        );
+
+        // Reset the form if the deleted calculation is being edited
+        if (editingId === id) {
+            resetForm();
+        }
+
+        // Clear calculation details
+        details.textContent =
+            "Select View to see a calculation.";
+
+        // Refresh calculation history
+        await loadCalculations();
+
+        showMessage(
+            "Calculation deleted successfully!",
+            "success"
+        );
+    }
+   
     // Load calculation history when the page opens
     if (token) {
         loadCalculations().catch(error => {
