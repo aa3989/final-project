@@ -3,6 +3,7 @@
 import pytest
 
 from app.models.calculation import Calculation
+from app.models.user import User
 from app.operations.factory import CalculationFactory
 
 def sample_calculation():
@@ -14,11 +15,30 @@ def sample_calculation():
     }
 
 
+@pytest.fixture(autouse=True)
+def authenticate_client(client, test_user):
+    """Authenticate calculation API requests."""
+
+    token = User.create_access_token(
+        {"sub": str(test_user.id)}
+    )
+
+    client.headers.update({
+        "Authorization": f"Bearer {token}"
+    })
+
+    yield
+
+    client.headers.pop("Authorization", None)
+
+
 # ============================================================
 # ADD - POST /calculations
 # ============================================================
 
-def test_create_calculation(client, db_session):
+
+
+def test_create_calculation(client, db_session, test_user):
     """Create a calculation and verify database persistence."""
 
     response = client.post(
@@ -31,6 +51,7 @@ def test_create_calculation(client, db_session):
     data = response.json()
 
     assert "id" in data
+    assert data["user_id"] == str(test_user.id)
     assert data["a"] == 10.0
     assert data["b"] == 5.0
     assert data["type"] == "Add"
@@ -41,14 +62,15 @@ def test_create_calculation(client, db_session):
     assert stored is not None
     assert stored.result == 15.0
     assert stored.type == "Add"
+    assert stored.user_id == test_user.id
 
 
 # ============================================================
 # BROWSE - GET /calculations
 # ============================================================
 
-def test_browse_calculations(client):
-    """Retrieve all saved calculations."""
+def test_browse_calculations(client, test_user):
+    """Retrieve calculations belonging to the logged-in user."""
 
     first = client.post(
         "/calculations",
@@ -71,7 +93,10 @@ def test_browse_calculations(client):
 
     assert isinstance(data, list)
     assert len(data) == 2
-
+    assert all(
+        item["user_id"] == str(test_user.id)
+        for item in data
+    )    
     ids = {item["id"] for item in data}
 
     assert first.json()["id"] in ids
@@ -82,7 +107,7 @@ def test_browse_calculations(client):
 # READ - GET /calculations/{id}
 # ============================================================
 
-def test_read_calculation(client):
+def test_read_calculation(client, test_user):
     """Retrieve one calculation by its ID."""
 
     created = client.post(
@@ -102,6 +127,7 @@ def test_read_calculation(client):
     data = response.json()
 
     assert data["id"] == calculation_id
+    assert data["user_id"] == str(test_user.id)
     assert data["a"] == 10.0
     assert data["b"] == 5.0
     assert data["type"] == "Add"
@@ -112,7 +138,7 @@ def test_read_calculation(client):
 # EDIT - PUT /calculations/{id}
 # ============================================================
 
-def test_update_calculation(client, db_session):
+def test_update_calculation(client, db_session, test_user):
     """Update calculation inputs and recompute the result."""
 
     created = client.post(
@@ -137,6 +163,7 @@ def test_update_calculation(client, db_session):
     data = response.json()
 
     assert data["id"] == calculation_id
+    assert data["user_id"] == str(test_user.id)
     assert data["a"] == 20.0
     assert data["b"] == 4.0
     assert data["type"] == "Divide"
@@ -149,6 +176,7 @@ def test_update_calculation(client, db_session):
     assert stored is not None
     assert stored.type == "Divide"
     assert stored.result == 5.0
+    assert stored.user_id == test_user.id
 
 
 # ============================================================
