@@ -205,7 +205,7 @@
             <option value="Divide">Division</option>
         </select>
 
-        <button type="submit" id="save-button" disabled>
+        <button type="submit" id="save-button">
             Save Calculation
         </button>
 
@@ -381,6 +381,76 @@
             `Operand B: ${calculation.b} | ` +
             `Result: ${calculation.result}`;
     }
+
+    // ADD - Create a new calculation
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const rawA = document.getElementById("a").value;
+        const rawB = document.getElementById("b").value;
+
+        const a = Number(rawA);
+        const b = Number(rawB);
+
+        const type = document.getElementById("type").value;
+
+        // Validate numeric operands
+        if (
+            !rawA ||
+            !rawB ||
+            !Number.isFinite(a) ||
+            !Number.isFinite(b)
+        ) {
+            showMessage("Enter valid numbers.", "error");
+            return;
+        }
+
+        // Validate operation type
+        const validOperations = [
+            "Add",
+            "Sub",
+            "Multiply",
+            "Divide"
+        ];
+
+        if (!validOperations.includes(type)) {
+            showMessage("Invalid operation.", "error");
+            return;
+        }
+
+        // Prevent division by zero
+        if (type === "Divide" && b === 0) {
+            showMessage("Cannot divide by zero.", "error");
+            return;
+        }
+
+        const saveButton = document.getElementById("save-button");
+
+        saveButton.disabled = true;
+
+        try {
+            await apiRequest(
+                "/calculations",
+                "POST",
+                {a, b, type}
+            );
+
+            form.reset();
+
+            await loadCalculations();
+
+            showMessage(
+                "Calculation created successfully!",
+                "success"
+            );
+
+        } catch (error) {
+            showMessage(error.message, "error");
+
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
 
     // Load calculation history when the page opens
     if (token) {
