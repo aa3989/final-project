@@ -17,6 +17,30 @@ router = APIRouter(
     tags=["Calculations"],
 )
 
+def get_owned_calculation(
+    calculation_id: int,
+    user_id,
+    db: Session,
+):
+    """Retrieve a calculation belonging to the logged-in user."""
+
+    calculation = (
+        db.query(Calculation)
+        .filter(
+            Calculation.id == calculation_id,
+            Calculation.user_id == user_id,
+        )
+        .first()
+    )
+
+    if calculation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Calculation not found",
+        )
+
+    return calculation
+
 """Create operation for calculations is implemented below. This endpoint allows users to perform a calculation based on the provided input and save the result in the PostgreSQL database. The add_calculation function takes a CalculationCreate payload, computes the result using the CalculationFactory, and stores the calculation in the database. If any errors occur during the process, appropriate HTTP exceptions are raised."""
 @router.post(
     "",
@@ -86,18 +110,16 @@ def browse_calculations(
 def read_calculation(
     calculation_id: int,
     db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_active_user),
 ):
-    """Retrieve a calculation by its ID."""
+    """Retrieve a specific calculation belonging to the logged-in user."""
 
-    calculation = db.get(Calculation, calculation_id)
+    return get_owned_calculation(
+        calculation_id,
+        current_user.id,
+        db,
+    )
 
-    if calculation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Calculation not found",
-        )
-
-    return calculation
 
 
 """Edit and delete operations for calculations are implemented below. These endpoints allow users to update an existing calculation and recompute the result, as well as delete a calculation by its ID. The update operation checks if the calculation exists, recalculates the result based on the new input, and updates the database accordingly. The delete operation checks for existence and removes the calculation from the database if found."""
