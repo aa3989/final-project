@@ -165,7 +165,7 @@
     <div class="header">
         <h1>My Calculations</h1>
 
-        <button type="button" id="logout" disabled>
+        <button type="button" id="logout">
             Logout
         </button>
     </div>
@@ -571,7 +571,20 @@
         .addEventListener("click", () => {
             resetForm();
             showMessage("", "");
-        });    
+        });   
+    // Logout the current user
+    document.getElementById("logout")
+        .addEventListener("click", () => {
+            localStorage.removeItem("access_token");
+
+            window.location.replace("/login");
+        });
+    // Recheck authentication when returning to the page
+    window.addEventListener("pageshow", () => {
+        if (localStorage.getItem("access_token") !== token) {
+            window.location.replace("/login");
+        }
+    });        
 </script>
 
 </body>

@@ -163,6 +163,25 @@
                 padding: 24px;
             }
         }
+        #calculations-link {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+            padding: 12px;
+            background-color: #2563eb;
+            color: white;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        #calculations-link:hover {
+            background-color: #1d4ed8;
+        }
+
+        #calculations-link[hidden] {
+            display: none;
+        }
     </style>
 </head>
 
@@ -184,6 +203,12 @@
 
     <div id="message" role="status"></div>
 
+    <a href="/my-calculations"
+    id="calculations-link"
+    hidden>
+        Go to My Calculations
+    </a>
+
     <p>Don't have an account? <a href="/register">Register</a></p>
     <a href="/">Back to Calculator</a>
 </div>
@@ -191,6 +216,8 @@
 <script>
     const form = document.getElementById("login-form");
     const message = document.getElementById("message");
+    const calculationsLink =
+    document.getElementById("calculations-link");
 
     function showMessage(text, type) {
         message.textContent = text;
@@ -199,7 +226,8 @@
 
     form.addEventListener("submit", async function(event) {
         event.preventDefault();
-
+        calculationsLink.hidden = true;
+        localStorage.removeItem("access_token");        
         const emailInput = document.getElementById("email");
         const email = emailInput.value.trim();
 
@@ -247,6 +275,9 @@
 
             if (profileResponse.ok) {
                 showMessage("Login successful!", "success");
+
+                calculationsLink.hidden = false;
+
                 form.reset();
             } else {
                 localStorage.removeItem("access_token");
