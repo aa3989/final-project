@@ -2,6 +2,9 @@ from typing import Optional
 from uuid import UUID
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import Field, field_validator
+from app.schemas.base import PasswordMixin
+
 
 class UserResponse(BaseModel):
     """Schema for user response data"""
@@ -67,3 +70,52 @@ class UserLogin(BaseModel):
             }
         }
     )
+
+class ProfileUpdate(BaseModel):
+    """Validate changes to the authenticated user's profile."""
+
+    username: str = Field(min_length=3, max_length=50)
+    email: EmailStr = Field(max_length=120)
+    current_password: str = Field(
+        min_length=1,
+        max_length=128,
+    )
+
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def strip_username(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+class PasswordChange(BaseModel):
+    """Validate a user's password change request."""
+
+    current_password: str = Field(
+        min_length=1,
+        max_length=128,
+    )
+
+    new_password: str = Field(
+        min_length=8,
+        max_length=72,
+    )
+
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, password: str) -> str:
+        """Validate password strength and bcrypt byte limit."""
+
+        if len(password.encode("utf-8")) > 72:
+            raise ValueError(
+                "Password must not exceed 72 UTF-8 bytes"
+            )
+
+        return PasswordMixin.validate_password(password)

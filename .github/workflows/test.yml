@@ -93,12 +93,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Build image
-        run: docker build -t assignment14:scan .
+        run: docker build -t final-project:scan .
       - name: Scan with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: assignment14:scan
+          image-ref: final-project:scan
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -109,18 +109,18 @@ jobs:
         if: >-
           github.event_name == 'push' &&
           (github.ref == 'refs/heads/main' ||
-          github.ref == 'refs/heads/assignment14')
-        run: docker save assignment14:scan | gzip > assignment14-image.tar.gz
+          github.ref == 'refs/heads/final-project')
+        run: docker save final-project:scan | gzip > final-project-image.tar.gz
 
       - name: Upload scanned image
         if: >-
           github.event_name == 'push' &&
           (github.ref == 'refs/heads/main' ||
-          github.ref == 'refs/heads/assignment14')
+          github.ref == 'refs/heads/final-project')
         uses: actions/upload-artifact@v5
         with:
-          name: assignment14-scanned-image
-          path: assignment14-image.tar.gz
+          name: final-project-scanned-image
+          path: final-project-image.tar.gz
           retention-days: 1
           compression-level: 0
 
@@ -132,16 +132,16 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' ||
-      github.ref == 'refs/heads/assignment14')
+      github.ref == 'refs/heads/final-project')
     runs-on: ubuntu-latest
 
     steps:
       - name: Download scanned image
         uses: actions/download-artifact@v6
         with:
-          name: assignment14-scanned-image
+          name: final-project-scanned-image
       - name: Load scanned image
-        run: gunzip -c assignment14-image.tar.gz | docker load
+        run: gunzip -c final-project-image.tar.gz | docker load
       - name: Check Docker Hub credentials
         env:
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
@@ -160,19 +160,19 @@ jobs:
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          IMAGE="${DOCKERHUB_USERNAME}/assignment14"
+          IMAGE="${DOCKERHUB_USERNAME}/final-project"
 
           # Tag and push with commit SHA
-          docker tag assignment14:scan "${IMAGE}:${COMMIT_SHA}"
+          docker tag final-project:scan "${IMAGE}:${COMMIT_SHA}"
           docker push "${IMAGE}:${COMMIT_SHA}"
 
           # Select tag based on Git branch
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
             CHANNEL="latest"
           else
-            CHANNEL="assignment14"
+            CHANNEL="final-project"
           fi
 
-          docker tag assignment14:scan "${IMAGE}:${CHANNEL}"
+          docker tag final-project:scan "${IMAGE}:${CHANNEL}"
           docker push "${IMAGE}:${CHANNEL}"
 
