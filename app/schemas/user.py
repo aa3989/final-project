@@ -81,7 +81,10 @@ class ProfileUpdate(BaseModel):
         max_length=128,
     )
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
 
     @field_validator("username", mode="before")
     @classmethod
@@ -101,8 +104,10 @@ class PasswordChange(BaseModel):
         max_length=72,
     )
 
-    model_config = ConfigDict(extra="forbid")
-
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
     @field_validator("new_password")
     @classmethod
     def validate_new_password(cls, password: str) -> str:
