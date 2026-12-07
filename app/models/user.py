@@ -47,6 +47,26 @@ class User(Base):
         """Verify a plain password against the hashed password."""
         return pwd_context.verify(plain_password, self.password_hash)
 
+    def change_password(
+        self,
+        current_password: str,
+        new_password: str,
+    ) -> None:
+        """Verify current password and hash its replacement."""
+
+        # Verify the current password.
+        if not self.verify_password(current_password):
+            raise ValueError("Current password is incorrect")
+
+        # Prevent reusing the current password.
+        if self.verify_password(new_password):
+            raise ValueError(
+                "New password must differ from current password"
+            )
+
+        # Securely hash and update the password.
+        self.password_hash = self.hash_password(new_password)
+
     @staticmethod
     def create_access_token(
         data: dict,
