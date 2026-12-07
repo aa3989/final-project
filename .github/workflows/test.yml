@@ -1,4 +1,4 @@
-name: Assignment 14 CI/CD
+name: Final Project CI/CD
 
 on:
   push:
