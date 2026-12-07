@@ -1,7 +1,7 @@
 # main.py
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator  # Use @validator for Pydantic 1.x
 from fastapi.exceptions import RequestValidationError
@@ -145,6 +145,15 @@ async def calculations_page(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="calculations.html",
+    )
+
+@app.get("/profile", response_class=HTMLResponse)
+async def profile_page(request: Request):
+    """Render the user profile and password change page."""
+
+    return templates.TemplateResponse(
+        request=request,
+        name="profile.html",
     )
 
 if __name__ == "__main__":
