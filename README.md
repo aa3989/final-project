@@ -1,12 +1,26 @@
-# Assignment 14 — Authenticated Calculation BREAD and Playwright E2E Testing
+# Final Project — Full-Stack FastAPI Calculator
 
+## Final Project Overview
 
-A full-stack FastAPI and PostgreSQL calculator application that supports user registration, JWT-based authentication, and user-specific calculation management. Assignment 14 builds on Assignment 13 by integrating all five BREAD (Browse, Read, Edit, Add, Delete) operations into the frontend, enforcing calculation ownership in the backend, and extending automated testing for positive and negative scenarios.
+This project extends the existing full-stack FastAPI calculator application with additional functionality, enhanced security, responsive frontend integration, comprehensive automated testing, and continuous integration and deployment.
+
+The application uses FastAPI, SQLAlchemy, PostgreSQL, Pydantic, JWT authentication, bcrypt password hashing, Jinja2 templates, Docker, Pytest, Playwright, and GitHub Actions.
+
+### Final Project Features
+
+- [x] User Profile & Password Change
+- [ ] Additional Calculation Types — Exponentiation and Modulus
+- [ ] Report & Calculation History Dashboard
+
+All existing Browse, Read, Edit, Add, and Delete (BREAD) calculation operations are maintained throughout development.
+
+Each new feature is developed in a dedicated Git branch with individual implementation and testing commits. Completed features are integrated into the final-project branch using merge commits to preserve development history.
 
 ## Features
 
 - User registration and login with bcrypt password hashing and JWT bearer authentication.
-- Responsive HTML, CSS, JavaScript and Jinja2 pages, including an authenticated My Calculations dashboard.
+- Responsive HTML, CSS, JavaScript and Jinja2 pages, including authenticated My Calculations and My Profile dashboards with a consistent dark theme.
+- Authenticated username/email updates and secure password changes, with current-password verification, duplicate-account protection and client/server validation.
 - Browse, read, edit, add and delete calculations belonging to the logged-in user.
 - Support for addition, subtraction, multiplication and division through the Calculation Factory.
 - Client-side and server-side validation, including required operands, invalid operations, division by zero and nonfinite results.
@@ -38,6 +52,9 @@ A full-stack FastAPI and PostgreSQL calculator application that supports user re
 | POST | `/users/register` | Registration API alias | No | 201 |
 | POST | `/users/login` | Login API alias | No | 200 |
 | GET | `/users/me` | Current user information | Bearer JWT | 200 |
+| PUT | `/users/me` | Update the current user's username and email | Bearer JWT | 200 |
+| PUT | `/users/me/password` | Change the current user's password | Bearer JWT | 200 |
+| GET | `/profile` | Profile and password management page | Client-side login check | 200 |
 | GET | `/my-calculations` | Calculation dashboard | Client-side login check | 200 |
 | GET | `/calculations` | Browse owned calculations | Bearer JWT | 200 |
 | GET | `/calculations/{calculation_id}` | Read an owned calculation | Bearer JWT | 200 |
@@ -46,7 +63,7 @@ A full-stack FastAPI and PostgreSQL calculator application that supports user re
 | DELETE | `/calculations/{calculation_id}` | Delete an owned calculation | Bearer JWT | 204 |
 | GET | `/health` | Application health check | No | 200 |
 
-The original arithmetic endpoints (`POST /add`, `/subtract`, `/multiply`, `/divide`) are retained. The dashboard HTML redirects unauthenticated visitors to login; authorization is enforced by the calculation API on the server.
+The original arithmetic endpoints (`POST /add`, `/subtract`, `/multiply`, `/divide`) are retained. The dashboard and profile HTML redirect unauthenticated visitors to login; authorization is enforced by the protected APIs on the server.
 
 ## Local Setup (Ubuntu / WSL)
 
@@ -68,7 +85,7 @@ python -m pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-Assignment 14 is developed on the `assignment14` branch and merged into `main`. Use `git switch assignment14` to review the feature branch. If the repository has been renamed, use its current clone URL and directory instead.
+Assignment 14 is the baseline for this final project. During development, use `git switch final-project` for the integrated final-project branch after it is available locally, or `git switch feature/user-profile` to review the first feature. After the final merge, `main` will contain the completed project. If the repository has been renamed, use its current clone URL and directory instead.
 
 ### Environment variables
 
@@ -98,6 +115,7 @@ The web service initializes missing database tables before starting Uvicorn. SQL
 | Registration | <http://localhost:8000/register> |
 | Login | <http://localhost:8000/login> |
 | My Calculations | <http://localhost:8000/my-calculations> |
+| My Profile | <http://localhost:8000/profile> |
 | Swagger UI | <http://localhost:8000/docs> |
 | ReDoc | <http://localhost:8000/redoc> |
 | Health check | <http://localhost:8000/health> |
@@ -118,6 +136,31 @@ Expected status: `200 OK`. To stop the application while retaining the PostgreSQ
 3. Open `/login`, enter the registered email and password, and click **Login**.
 4. After the `Login successful!` message appears, click **Go to My Calculations**.
 5. The browser stores the JWT as `access_token` in `localStorage` and includes it in the Authorization header for protected API requests.
+
+### Feature 1 — User Profile & Password Change
+
+The My Profile page contains two independent forms for account information and password management. It matches the existing dark theme and uses a responsive two-column layout that stacks on smaller screens.
+
+1. Log in and navigate to **My Calculations**.
+2. Click **My Profile** to retrieve your current username and email.
+3. Enter the updated username and email, provide your current password, and click **Save Profile**.
+4. Refresh the page to verify persistence.
+5. To change your password, enter your current password, a new password and its confirmation, then click **Change Password**.
+6. Log out and log in using your updated email and new password. The old password should no longer work.
+7. Use **Back to My Calculations** to return to the dashboard.
+
+Replacement passwords must be at least eight characters long, include uppercase and lowercase letters and a number, and fit within bcrypt's 72-byte UTF-8 limit. The confirmation must match. The original registration policy is unchanged.
+
+#### Backend and database integration
+
+- `app/schemas/user.py`: `ProfileUpdate` and `PasswordChange` validate request fields and reject unexpected fields.
+- `app/models/user.py`: `change_password()` verifies the current password, rejects immediate reuse and hashes the replacement.
+- `app/routers/users.py`: protected profile and password endpoints use the authenticated user ID, SQLAlchemy transactions and a safe response schema. Duplicate username/email changes trigger rollback and HTTP 409. Changing the email resets its verification status.
+- `main.py`: renders `/profile`.
+- `templates/profile.html`: loads account data using the JWT and submits authenticated requests with client-side validation.
+- `templates/calculations.html`: adds profile navigation while retaining existing BREAD operations.
+
+No new database columns or migration are required for Feature 1; it uses the existing `users` table.
 
 ### Calculation BREAD workflow
 
@@ -187,6 +230,58 @@ Open <http://localhost:8000/docs> and use **Try it out** for the following steps
 
 The application's custom request validation handler returns HTTP 400 instead of FastAPI's default 422. Ownership is determined by the authenticated user, not a client-supplied user ID.
 
+### Profile and password API requests
+
+Authorize Swagger with a disposable test account's JWT and call `GET /users/me` to view its current information. Verify that passwords and hashes are not returned.
+
+Update the account with `PUT /users/me`:
+
+```json
+{
+  "username": "updateduser",
+  "email": "updated@example.com",
+  "current_password": "SecurePass123"
+}
+```
+
+Expect HTTP 200 and verify the updated information using `GET /users/me`.
+
+Change the password with `PUT /users/me/password`:
+
+```json
+{
+  "current_password": "SecurePass123",
+  "new_password": "NewSecurePass456"
+}
+```
+
+Expect HTTP 200. Log in with the updated email and new password; verify that the old password returns HTTP 401. These are demonstration credentials only.
+
+| Profile/password negative scenario | Expected response |
+|---|---|
+| Incorrect current password | 400 Bad Request |
+| Invalid username or email | 400 Bad Request |
+| Weak or excessively long replacement password | 400 Bad Request |
+| Replacement matches current password | 400 Bad Request |
+| Unexpected request fields | 400 Bad Request |
+| Missing or invalid JWT | 401 Unauthorized |
+| Duplicate username or email | 409 Conflict |
+
+Password confirmation mismatch is rejected in the browser before an API request is sent.
+
+## Security Enhancements
+
+- JWT authentication and user-specific access control protect profile and calculation APIs.
+- bcrypt protects stored passwords; current-password verification is required for profile and password updates.
+- Pydantic validation rejects invalid input and unexpected fields.
+- Database uniqueness constraints and transaction rollback protect account consistency.
+- API response models exclude password hashes.
+- SQLAlchemy echo logging is disabled to reduce sensitive query-parameter exposure.
+- Frontend messages use `textContent` rather than `innerHTML`.
+- Environment secrets and generated test artifacts are excluded from version control.
+
+The existing localStorage JWT architecture is retained for compatibility. Previously issued tokens remain valid until expiration, even after password changes or logout. Further improvements include server-side token revocation, secure HttpOnly cookies with CSRF protection, login rate limiting, consistent registration/password-change policies, email verification and production HTTPS. Resetting the email verification flag does not itself send a verification email.
+
 ## Automated Testing and Code Coverage
 
 ### Test environment
@@ -219,6 +314,8 @@ Both processes must use the same JWT configuration, including `SECRET_KEY` from 
 
 ### Start the test server (Terminal 1)
 
+If the existing E2E fixture starts Uvicorn automatically, do not start a second server. Otherwise use the following commands:
+
 ```bash
 python -m app.database_init
 python -m uvicorn main:app --host 127.0.0.1 --port 8000
@@ -236,6 +333,15 @@ python -m pytest tests/integration/test_calculation.py tests/integration/test_ca
 # All calculation browser tests
 python -m pytest tests/e2e/test_calculation_e2e.py -v --no-cov
 
+# Profile and password unit tests
+python -m pytest tests/unit/test_user_profile.py -v --no-cov
+
+# Profile and password API integration tests
+python -m pytest tests/integration/test_user_profile_api.py -v --no-cov
+
+# Profile and password browser tests
+python -m pytest tests/e2e/test_profile_e2e.py --run-slow -v --no-cov
+
 # Complete test suite and coverage enforcement
 python -m pytest --run-slow -v \
   --cov=app \
@@ -247,7 +353,7 @@ python -m pytest --run-slow -v \
 
 Open `htmlcov/index.html` to view the HTML coverage report. Coverage measures Python statements in the `app` package; it does not measure JavaScript coverage or every line of `main.py`.
 
-### Local testing results
+### Historical baseline testing results (Assignment 14)
 
 The December 6, 2026 local test run recorded 180 passing tests and 100% application statement coverage (350 statements, zero missed). The database initialization runtime warning was subsequently addressed by updating the entry-point unit test to use `runpy.run_path()`.
 
@@ -261,6 +367,16 @@ The December 6, 2026 local test run recorded 180 passing tests and 100% applicat
 
 Assignment 14 adds 20 calculation Playwright test cases: eight positive cases and twelve negative cases. They cover the full BREAD lifecycle, supported arithmetic operations, invalid inputs, unauthorized access, logout, cross-user isolation, missing calculations, invalid edits, cancelled deletion and persistence after refreshing.
 
+### Feature 1 test coverage
+
+| Test file | Coverage areas |
+|---|---|
+| `tests/unit/test_user_profile.py` | Password hashing and replacement, invalid current password, reuse prevention, schema validation and mocked user lookup |
+| `tests/integration/test_user_profile_api.py` | Authenticated profile updates, database persistence, duplicate-account rollback, verification flag reset, invalid credentials, JWT protection and user isolation |
+| `tests/e2e/test_profile_e2e.py` | Login and navigation, profile persistence, password confirmation and strength, incorrect current password, password change and re-login, unauthenticated redirect |
+
+The Feature 1 regression suite has been reported complete locally. Its exact passing test count and measured coverage have not yet been recorded here; the historical 180-test result above is not a final-project result. Record the actual full-suite summary after the latest run. The coverage gate remains 100% of application statements.
+
 After testing, stop Uvicorn with `Ctrl+C` and clear the temporary test environment before restarting the normal application:
 
 ```bash
@@ -271,11 +387,11 @@ docker compose up -d --build
 
 ## CI/CD with GitHub Actions
 
-The workflow is located at `.github/workflows/test.yml`. It runs on pushes to `main`, `assignment14` and `feature/**`, on pull requests targeting `main` or `assignment14`, and supports manual triggering.
+The workflow is located at `.github/workflows/test.yml`. The final-project workflow is intended to run on pushes to `main`, `final-project` and `feature/**`, on pull requests targeting `main` or `final-project`, and on manual triggering. Verify these triggers in the current workflow file before merging.
 
 1. **Test:** starts PostgreSQL 16, installs Python dependencies and Playwright, starts FastAPI, runs the complete test suite and enforces 100% application coverage.
 2. **Docker security scan:** builds the application image and scans it using Trivy for configured HIGH/CRITICAL vulnerabilities.
-3. **Deploy to Docker Hub:** publishes the scanned image following successful testing and security scanning on eligible branch pushes.
+3. **Deploy to Docker Hub:** publishes the scanned image following successful testing and security scanning on eligible branch pushes (planned: `main` only for the final project).
 
 GitHub repository settings under **Secrets and variables → Actions**:
 
@@ -284,19 +400,19 @@ GitHub repository settings under **Secrets and variables → Actions**:
 | Variable | `DOCKERHUB_USERNAME` | Docker Hub namespace |
 | Secret | `DOCKERHUB_TOKEN` | Access token with push permissions |
 
-The deployment uses a commit-SHA tag and a branch-specific tag. Pull requests and feature branches do not publish Docker images. Check the corresponding GitHub Actions run to verify the actual remote test, scan and deployment results.
+The baseline deployment uses a commit-SHA tag and a branch-specific tag. For the final project, feature and parent branches should run tests and security scans without publishing images; publish only after a successful push to `main`. Verify the actual workflow conditions, tags and corresponding GitHub Actions results.
 
 ## Docker Hub
 
-Repository: [aby3989/assignment14](https://hub.docker.com/r/aby3989/assignment14)
+Existing Assignment 14 repository (baseline reference): [aby3989/assignment14](https://hub.docker.com/r/aby3989/final-project)
 
-[Image tags](https://hub.docker.com/r/aby3989/assignment14/tags)
+[Image tags](https://hub.docker.com/r/aby3989/final-project/tags)
 
-After successful deployment, pull the Assignment 14 branch image or the main branch image:
+After successful deployment, pull the final-project branch image or the main branch image:
 
 ```bash
-docker pull aby3989/assignment14:assignment14
-docker pull aby3989/assignment14:latest
+docker pull aby3989/final-project:final-project
+docker pull aby3989/final-project:latest
 ```
 
 | Tag | Purpose |
@@ -306,3 +422,38 @@ docker pull aby3989/assignment14:latest
 | Commit SHA | Image associated with a specific Git commit |
 
 The image requires a PostgreSQL database and appropriate environment variables to run.
+
+The final-project Docker Hub repository/tag and successful publication will be documented after final integration and deployment. The Assignment 14 links above are retained as baseline references, not evidence of a final-project image.
+
+## Git Branching and Development Workflow
+
+```text
+main
+└── final-project
+    ├── feature/user-profile
+    ├── feature/advanced-calculations
+    └── feature/report-history
+```
+
+Each feature branch is created from the updated `final-project` branch after the previous feature is integrated. Commit meaningful backend, frontend, test, security and documentation changes locally. Push when a feature is ready for remote verification.
+
+| Branch | Scope | Status |
+|---|---|---|
+| `feature/user-profile` | Profile and password management | Implemented; Docker/CI verification and merge pending |
+| `feature/advanced-calculations` | Exponentiation and modulus | Planned |
+| `feature/report-history` | User-specific calculation reports and statistics | Planned |
+| `final-project` | Integrated features | In development |
+| `main` | Final submission and deployment | Final merge pending |
+
+## Project Reflection
+
+### Feature 1 — User Profile & Password Change
+
+The first feature reinforced how authentication, validation, database persistence and browser interactions work together. Reusing the existing bcrypt methods and JWT dependencies avoided duplicating authentication logic and kept account operations consistent with the previous application.
+
+During development, the PostgreSQL connection errors revealed the difference between the container's internal port 5432 and the host port 5433. Configuring the isolated test database correctly helped me understand Docker networking and the importance of separating application and test data. A container naming conflict with Assignment 14 also highlighted the need to isolate development environments.
+
+Matching the profile page to the existing dark theme and adding responsive navigation made the account management workflow more consistent. Unit, integration and Playwright tests provided different levels of confidence, from password validation to database persistence and logging in again using a changed password.
+
+Using a feature branch and separate implementation commits helped organize the work and made changes easier to review. A future improvement would be to revoke existing JWTs after password changes and improve session management and email verification.
+
