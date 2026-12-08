@@ -1,5 +1,5 @@
-from sqlalchemy import ForeignKey
-from sqlalchemy.dialects.postgresql import UUID
+from enum import Enum
+
 from enum import Enum
 
 from sqlalchemy import (
@@ -9,6 +9,8 @@ from sqlalchemy import (
     String,
     CheckConstraint,
     ForeignKey,
+    DateTime,
+    func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -40,6 +42,12 @@ class Calculation(Base):
     b = Column(Float, nullable=False)
     type = Column(String(20), nullable=False)
     result = Column(Float, nullable=False)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=True,
+        server_default=func.now(),
+    )
 
     __table_args__ = (
         CheckConstraint(

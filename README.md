@@ -2,16 +2,15 @@
 
 ## Final Project Overview
 
-This project extends the existing full-stack FastAPI calculator application with additional functionality, enhanced security, responsive frontend integration, comprehensive automated testing, and continuous integration and deployment.
+This final project extends a FastAPI calculator application into a secure, database-backed calculation management system. It provides JWT authentication, PostgreSQL persistence, complete calculation BREAD functionality, responsive frontend interfaces, automated testing, and a Docker-based CI/CD pipeline.
 
-The application uses FastAPI, SQLAlchemy, PostgreSQL, Pydantic, JWT authentication, bcrypt password hashing, Jinja2 templates, Docker, Pytest, Playwright, and GitHub Actions.
+The application implements three major additional features:
 
-### Final Project Features
+1. **User Profile and Password Change:** Authenticated users can update their username and email address and securely change their password.
+2. **Additional Calculation Types:** The calculator supports exponentiation and modulus alongside addition, subtraction, multiplication, and division.
+3. **Calculation Reports and History:** Authenticated users can review calculation statistics, operation distributions, and paginated calculation history with operation and UTC date filters.
 
-- [x] Feature 1 — User Profile & Password Change
-- [x] Feature 2 — Additional Calculation Types: Exponentiation and Modulus
-- [ ] Feature 3 — Report & Calculation History Dashboard
-
+The project emphasizes modular architecture, input validation, user-level authorization, database migration safety, automated testing, and maintainable software development practices.
 All existing Browse, Read, Edit, Add, and Delete (BREAD) calculation operations are maintained throughout development.
 
 Each new feature is developed in a dedicated Git branch with individual implementation and testing commits. Completed features are integrated into the `final-project` branch using merge commits to preserve development history.
@@ -83,17 +82,45 @@ Additional functionality includes:
 
 Development branch: `feature/advanced-calculations`
 
-### Feature 3 — Report & Calculation History Dashboard
+### Feature 3 — Calculation Reports and History
 
-Planned functionality:
+The calculation reporting dashboard provides authenticated users with analytical insights into their saved calculations.
 
-- User-specific calculation statistics.
-- Calculation history filtering.
-- Operation-based summaries.
-- Reporting dashboard.
-- Secure access to authenticated user data.
+#### Reporting Functionality
 
-Implementation is pending.
+- Total calculation count.
+- Average, minimum, and maximum calculation results.
+- Operation distribution showing counts and percentages for all six supported calculation types.
+- Paginated calculation history.
+- Filtering by calculation operation.
+- Inclusive start and end date filtering using UTC.
+- Combined operation and date filters.
+- Configurable history page sizes of 5, 10, 25, 50, and 100 records.
+- Responsive dashboard layout.
+- Loading indicators, validation messages, and empty-state handling.
+- Navigation between calculation, profile, and reporting dashboards.
+
+#### Implementation Architecture
+
+The reporting feature separates request validation, database query construction, API routing, and frontend rendering into dedicated components.
+
+| Component | Responsibility |
+|---|---|
+| `app/models/calculation.py` | Calculation model and creation timestamps |
+| `app/schemas/report.py` | Reporting schemas and filter validation |
+| `app/services/reports.py` | User-scoped aggregation and paginated history queries |
+| `app/routers/calculations.py` | Authenticated reporting API endpoints |
+| `app/migrations.py` | Versioned database schema migrations |
+| `templates/reports.html` | Responsive reporting dashboard |
+| `main.py` | Reporting page route |
+
+The reporting service uses SQLAlchemy aggregation functions to calculate statistics directly in PostgreSQL. History records are ordered by creation timestamp in descending order, with calculation IDs providing deterministic ordering when timestamps are equal.
+
+Existing calculations without recorded creation dates are preserved and displayed with an `Unknown` timestamp. These records remain available when no date filter is applied but are excluded when either date filter is set. Unknown timestamps are sorted last; equal timestamps are ordered by descending calculation ID.
+
+All reporting queries enforce ownership using the authenticated user's ID. Users cannot retrieve another account's calculation history or reporting statistics. The dashboard displays the current saved records, not a separate immutable audit log; edits and deletions affect subsequent reports.
+
+Development branch: `feature/calculation-reports`
 
 ## Technology Stack
 
@@ -114,32 +141,40 @@ Implementation is pending.
 
 ## Application Architecture
 
-The application follows a layered architecture:
+The application follows a layered architecture that separates frontend presentation, authentication, validation, business logic, and database access.
 
-```text
-Browser / API Client
-        |
-        v
-HTML / JavaScript / FastAPI Routes
-        |
-        v
-Authentication and Pydantic Validation
-        |
-        v
-Calculation Factory / User Business Logic
-        |
-        v
-SQLAlchemy Models
-        |
-        v
-PostgreSQL Database
+```mermaid
+flowchart TD
+    Browser[Browser or API Client]
+    Browser --> Public[Public Calculator]
+    Browser --> Login[Registration and Login]
+    Browser --> Dashboard[My Calculations]
+    Browser --> Profile[My Profile]
+    Browser --> Reports[Calculation Reports]
+    Login --> Auth[Authentication and JWT]
+    Dashboard --> JWT[JWT Authorization and Validation]
+    Profile --> JWT
+    Reports --> JWT
+    Public --> Operations[Calculation Operations]
+    JWT --> CalcAPI[Calculation BREAD API]
+    JWT --> UserAPI[User Profile API]
+    JWT --> ReportAPI[Reporting API]
+    CalcAPI --> Factory[Calculation Factory]
+    Factory --> Operations
+    ReportAPI --> ReportService[Reporting Service]
+    CalcAPI --> ORM[SQLAlchemy]
+    UserAPI --> ORM
+    ReportService --> ORM
+    Auth --> ORM
+    ORM --> DB[(PostgreSQL Database)]
+    Migrations[Versioned Database Migrations] --> DB
 ```
 
 Public arithmetic endpoints execute mathematical operations without storing calculations.
 
 Authenticated calculation endpoints associate saved calculations with the authenticated user and enforce ownership during every protected database operation.
 
-The Calculation Factory centralizes operation selection, allowing new calculation types to be introduced without duplicating the existing BREAD implementation.
+The Calculation Factory centralizes operation selection, allowing new calculation types to be introduced without duplicating the existing BREAD implementation. The reporting service shares ownership and filter conditions across statistics and history queries. Static `/calculations/stats` and `/calculations/history` routes are registered before the dynamic calculation ID route.
 
 ## API Endpoints
 
@@ -180,6 +215,30 @@ The Calculation Factory centralizes operation selection, allowing new calculatio
 | PUT | `/calculations/{calculation_id}` | Edit and recalculate | Bearer JWT | 200 |
 | POST | `/calculations` | Add an owned calculation | Bearer JWT | 201 |
 | DELETE | `/calculations/{calculation_id}` | Delete an owned calculation | Bearer JWT | 204 |
+
+### Calculation Reporting
+
+| Method | Endpoint | Purpose | Authentication | Success |
+|---|---|---|---|---|
+| GET | `/reports` | Reporting dashboard | Client-side login check | 200 |
+| GET | `/calculations/stats` | Filtered calculation statistics and distribution | Bearer JWT | 200 |
+| GET | `/calculations/history` | Filtered, paginated calculation history | Bearer JWT | 200 |
+
+#### Reporting Query Parameters
+
+| Parameter | Statistics | History | Accepted values / defaults |
+|---|---|---|---|
+| `operation` | Yes | Yes | `Add`, `Sub`, `Multiply`, `Divide`, `Power`, `Mod`; omitted for all types |
+| `start_date` | Yes | Yes | Inclusive UTC start date, `YYYY-MM-DD` |
+| `end_date` | Yes | Yes | Inclusive UTC end date, `YYYY-MM-DD` |
+| `page` | No | Yes | Integer 1–1,000,000; default 1 |
+| `page_size` | No | Yes | Integer 1–100; default 10 |
+
+All filters are optional. The start date must not be after the end date. Unsupported operations, invalid date ranges, unexpected parameters (including `user_id`), and invalid pagination values return HTTP 400.
+
+The statistics response includes `total_calculations`, `average_result`, `minimum_result`, `maximum_result`, and `operation_distribution`. The distribution contains all six operation types, each with a `type`, `count`, and `percentage` calculated over the filtered dataset.
+
+The history response includes `items`, `total`, `page`, `page_size`, and `total_pages`. Each item contains the calculation ID, owner ID, operands, operation, result, and nullable `created_at` timestamp. Empty datasets return HTTP 200 with a zero count, null numerical statistics, an empty history, and zero total pages. A valid page beyond the last available page returns an empty `items` list while preserving pagination metadata.
 
 ### Application Services
 
@@ -278,6 +337,7 @@ The web service initializes database tables and applies pending schema migration
 | Login | <http://localhost:8000/login> |
 | My Calculations | <http://localhost:8000/my-calculations> |
 | My Profile | <http://localhost:8000/profile> |
+| Calculation Reports | <http://localhost:8000/reports> |
 | Swagger UI | <http://localhost:8000/docs> |
 | ReDoc | <http://localhost:8000/redoc> |
 | Health check | <http://localhost:8000/health> |
@@ -301,34 +361,22 @@ Do not use `docker compose down -v` unless database volume removal is intentiona
 
 ## Database Initialization and Migration
 
-### Schema Migration
+### Schema Migrations
 
-Feature 2 introduces a versioned PostgreSQL migration in:
+Versioned PostgreSQL migrations are implemented in `app/migrations.py` and applied by `app/database_init.py`.
 
-```text
-app/migrations.py
-```
+| Migration | Purpose |
+|---|---|
+| `001_advanced_calculations` | Extend the valid calculation type constraint to include `Power` and `Mod`, and enforce the modulus-by-zero constraint |
+| `002_calculation_reports` | Add a nullable `created_at` column with a database-generated timestamp default for new calculations |
 
-Migration version:
+Applied versions are tracked in the `schema_migrations` table. The initialization process uses a PostgreSQL transaction-level advisory lock to protect concurrent initialization. Missing tables are created and pending migrations are applied within a transaction. Failed migrations roll back, and already-applied versions are skipped.
 
-```text
-001_advanced_calculations
-```
+SQLAlchemy's `create_all()` creates missing tables but does not update existing table constraints or add missing columns. The versioned migration mechanism addresses those limitations.
 
-The migration:
+The reporting migration adds the timestamp column before setting its default to avoid assigning misleading creation dates to existing calculations. Legacy timestamps remain null; new calculations receive a database-generated creation timestamp. Editing a calculation preserves its original timestamp.
 
-- Creates a schema migration tracking table.
-- Extends the valid calculation type constraint.
-- Adds support for `Power` and `Mod`.
-- Adds the modulus-by-zero constraint.
-- Preserves existing calculation records.
-- Executes within a database transaction.
-- Rolls back schema changes if migration execution fails.
-- Skips migrations that have already been applied.
-
-The initialization process uses a PostgreSQL transaction-level advisory lock to prevent concurrent initialization from applying the same migration simultaneously.
-
-SQLAlchemy's `create_all()` creates missing tables but does not modify existing table constraints. The migration mechanism addresses this limitation for the advanced calculation feature.
+Migration integration tests cover preservation of existing records, support for new operation types, timestamp behavior, repeatability, application after earlier migrations, and rollback on failure.
 
 ### Back Up Existing Data
 
@@ -384,7 +432,7 @@ docker compose exec db \
   -c 'SELECT * FROM schema_migrations;'
 ```
 
-The `001_advanced_calculations` migration should appear once.
+Both `001_advanced_calculations` and `002_calculation_reports` should appear exactly once. Verify that `calculations.created_at` is nullable and has a database-generated timestamp default.
 
 Restart the application:
 
@@ -511,6 +559,31 @@ The application defines zero raised to the zero power as 1, consistent with Pyth
 | Any | Empty | 5 | Invalid operand error |
 
 Invalid calculation requests must not create or overwrite saved records.
+
+### Calculation Reports and History
+
+1. Log in and save calculations using My Calculations.
+2. Select **Calculation Reports** from My Calculations or My Profile.
+3. Review the total count, average result, minimum result, maximum result, and operation distribution.
+4. Select an operation or enter inclusive UTC start and end dates.
+5. Click **Apply Filters** to refresh both statistics and history. Applying filters returns the history to page 1.
+6. Select 5, 10, 25, 50, or 100 rows per page and navigate with **Previous** and **Next**.
+7. Click **Reset Filters** to restore the unfiltered report, page 1, and the default page size of 10.
+
+The report includes only saved calculations belonging to the current user. Public calculator operations are not persisted or counted. A date range with no matching records displays zero calculations, unavailable numerical statistics, and an empty-state message. Unknown legacy timestamps are displayed as `Unknown`.
+
+For example, in an otherwise empty demonstration account, save the following six calculations:
+
+| Operation | A | B | Result |
+|---|---:|---:|---:|
+| Add | 10 | 5 | 15 |
+| Sub | 10 | 5 | 5 |
+| Multiply | 10 | 5 | 50 |
+| Divide | 10 | 5 | 2 |
+| Power | 2 | 5 | 32 |
+| Mod | 17 | 5 | 2 |
+
+The unfiltered report displays 6 calculations, an average of approximately 17.666667, a minimum of 2, a maximum of 50, and 1 calculation (16.7% when rounded for display) per operation. Filtering by Power displays one result of 32 and a 100% exponentiation distribution.
 
 ### Persistence and User Isolation
 
@@ -650,11 +723,33 @@ DELETE /calculations/{calculation_id}
 
 Expect HTTP 204 with no response body.
 
+### Retrieve Calculation Reports
+
+After authenticating in Swagger UI, send `GET /calculations/stats` and `GET /calculations/history`. Use the same operation and date filters on both endpoints; pagination parameters belong only to the history endpoint.
+
+Example requests using a placeholder access token:
+
+```bash
+curl -X GET \
+  "http://localhost:8000/calculations/stats?operation=Power" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+curl -X GET \
+  "http://localhost:8000/calculations/history?operation=Power&page=1&page_size=5" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+```
+
+Both requests should return HTTP 200 for an authenticated active user. Only records owned by that user are included. For inclusive date filtering, add `start_date=2026-12-01&end_date=2026-12-01` to the query string.
+
+Verify that statistics and history totals agree for the same filters when records are not being changed concurrently. Add, edit, or delete a saved calculation and retrieve the reports again to verify that the changes are reflected. Try an empty account, an out-of-range page, and a request containing another user's ID to verify boundary behavior and authorization.
+
 ### Negative API Testing
 
 | Scenario | Expected response |
 |---|---|
-| Missing or invalid JWT | 401 Unauthorized |
+| Missing, invalid, or expired JWT | 401 Unauthorized |
+| Valid JWT for nonexistent account | 401 Unauthorized |
+| Inactive account on protected calculation routes | 400 Bad Request |
 | Invalid login credentials | 401 Unauthorized |
 | Invalid operands | 400 Bad Request |
 | Unsupported operation type | 400 Bad Request |
@@ -665,6 +760,9 @@ Expect HTTP 204 with no response body.
 | Missing calculation | 404 Not Found |
 | Another user's calculation | 404 Not Found |
 | Duplicate registration or profile information | 409 Conflict |
+| Invalid report date or reversed date range | 400 Bad Request |
+| Invalid report page or page size | 400 Bad Request |
+| Unexpected reporting query parameter or supplied `user_id` | 400 Bad Request |
 
 The application's custom request validation handler returns HTTP 400 instead of FastAPI's default HTTP 422 response.
 
@@ -840,6 +938,50 @@ Feature 2 testing covers:
 - Editing between Power and Mod calculation types.
 - Persistence after refreshing the dashboard.
 
+### Feature 3 Testing
+
+Reporting unit tests:
+
+```bash
+python -m pytest \
+  tests/unit/test_report_schemas.py \
+  tests/unit/test_reports.py \
+  -v --no-cov
+```
+
+Reporting integration and migration tests:
+
+```bash
+python -m pytest \
+  tests/integration/test_migrations.py \
+  tests/integration/test_report_statistics.py \
+  tests/integration/test_report_history.py \
+  tests/integration/test_reports_api.py \
+  -v --no-cov
+```
+
+Reporting browser tests (with the test server running):
+
+```bash
+python -m pytest \
+  tests/e2e/test_reports_e2e.py \
+  --run-slow -v --no-cov
+```
+
+Feature 3 testing covers:
+
+- Schema defaults, strict filter fields, date validation, and pagination limits.
+- User-scoped SQL query construction, aggregate response mapping, and numerical boundaries.
+- Counts, averages, minimums, maximums, and all six operation distribution entries.
+- Inclusive UTC date boundaries, combined filters, deterministic history ordering, and pagination.
+- Legacy timestamps, empty reports, partial pages, and out-of-range pages.
+- Cross-account isolation, user ID spoofing, and expired, invalid, missing, inactive-account, and nonexistent-account JWT scenarios.
+- Reporting consistency after calculation creation, editing, and deletion.
+- Migration preservation, timestamp defaults, and rollback.
+- Browser rendering, operation and date filters, page-size changes, pagination, reset, validation, empty states, navigation, logout, and mobile layout.
+
+Browser tests wait for expected UI states and API responses instead of relying on arbitrary delays. The CSS distribution-width assertion allows a small tolerance for browser percentage serialization.
+
 ### Complete Regression Suite
 
 ```bash
@@ -862,25 +1004,20 @@ The coverage measurement does not include JavaScript, HTML, every line of `main.
 
 ### Local Testing Results
 
-Feature 2 regression testing was completed on December 8, 2026.
+The automated test suite has grown throughout all three features.
 
-| Test category | Test cases |
-|---|---:|
-| Unit tests | 189 |
-| Integration tests | 184 |
-| Playwright E2E tests | 65 |
-| **Total** | **438** |
+| Test category | Original | Feature 1 and 2 baseline | Feature 3 suite target | Added vs. original |
+|---|---:|---:|---:|---:|
+| Unit tests | 49 | 189 | 256 | 207 |
+| Integration tests | 104 | 184 | 283 | 179 |
+| Playwright E2E tests | 27 | 65 | 85 | 58 |
+| **Total** | **180** | **438** | **624** | **444** |
 
-| Coverage metric | Result |
-|---|---:|
-| Executable application statements | 458 |
-| Covered statements | 458 |
-| Missed statements | 0 |
-| Application statement coverage | 100% |
+Feature 2 regression testing completed on December 8, 2026, with 438 passing tests and 458 of 458 executable application statements covered (100% statement coverage).
 
-The full regression suite includes the original application functionality, Feature 1, and Feature 2.
+During Feature 3, local integration testing recorded 283 passing tests. Combined unit and integration testing recorded 539 passing tests. The reporting schemas and reporting service each achieved 100% statement coverage in the combined run. That run identified two uncovered statements in redundant calculation router definitions, which were subsequently removed. The final regression and coverage commands above are the reproducible verification procedure for the corrected application.
 
-An order-dependent database initialization test failure discovered during full regression testing was addressed by patching the current database module instead of a potentially stale engine reference.
+The final suite target is 624 tests and 100% Python `app` statement coverage. The final collected/passed count and executable-statement totals should be checked against the latest complete regression output before submission. The 100% coverage threshold remains enforced; neither redundant-code removal nor browser assertion precision changes lower that threshold.
 
 ### Development Progress
 
@@ -889,11 +1026,11 @@ An order-dependent database initialization test failure discovered during full r
 | Assignment 14 baseline | 350 | 100% |
 | Feature 1 | 408 | 100% |
 | Feature 2 | 458 | 100% |
-| Feature 3 | Pending | Pending |
+| Feature 3 | Verify with final full-suite report | 100% required |
 
-The automated test suite has expanded from 180 baseline tests to 438 test cases, an increase of 258 tests.
+The target suite adds 444 test cases to the original 180 tests, representing approximately 246.7% growth. These counts refer to distinct test cases, not repeated stability runs.
 
-The application has increased from 350 to 458 executable statements while maintaining 100% statement coverage.
+An order-dependent database initialization test failure discovered during Feature 2 regression testing was addressed by patching the current database module instead of a potentially stale engine reference. Feature 3 also exposed duplicate route definitions and browser CSS rounding differences, which were addressed without weakening the application coverage requirement.
 
 ### Restore the Normal Application
 
@@ -924,6 +1061,7 @@ The application implements multiple security controls.
 - bcrypt password hashing.
 - Current-password verification for profile and password changes.
 - Authentication checks on protected endpoints.
+- Rejection of expired tokens and inactive or nonexistent users on protected calculation endpoints.
 
 ### Authorization
 
@@ -931,6 +1069,7 @@ The application implements multiple security controls.
 - Account modifications restricted to the authenticated user.
 - Users cannot browse, read, modify, or delete another user's calculations.
 - HTTP 404 responses for inaccessible calculation records.
+- Ownership enforced for both reporting aggregation and history queries; client-supplied reporting user IDs are rejected.
 
 ### Input Validation
 
@@ -941,6 +1080,7 @@ The application implements multiple security controls.
 - Numeric overflow protection.
 - Database constraints.
 - Password strength and byte-length validation.
+- Reporting date-range validation, bounded pagination, and rejection of unexpected query parameters.
 
 Client-side validation improves usability but does not replace backend validation.
 
@@ -951,7 +1091,8 @@ Client-side validation improves usability but does not replace backend validatio
 - Database migrations use transactions.
 - Invalid updates preserve existing database records.
 - SQLAlchemy is used for parameterized application queries.
-- Dynamic frontend messages use safe text rendering.
+- Dynamic frontend messages use safe text rendering; reporting rows use `document.createElement()` and `textContent` rather than interpolated HTML.
+- Test fixtures use an isolated database, and the CI/CD pipeline scans container images before eligible publishing.
 
 ### Known Limitations
 
@@ -964,7 +1105,9 @@ Current limitations include:
 - Previously issued JWTs may remain valid after a password change until expiration.
 - Additional rate limiting and account lockout controls would be appropriate in production.
 - A complete email verification workflow is not implemented.
-- Floating-point arithmetic has inherent precision limitations.
+- Floating-point arithmetic and numeric aggregation have inherent precision limitations.
+- Statistics and history are separate API requests, so simultaneous writes can temporarily produce inconsistent totals.
+- Offset-based pagination can become expensive on large datasets and can shift when records change; future improvements may include cursor-based pagination and reporting-specific indexes.
 - Database migration downgrades are not automated.
 - Statement coverage alone does not guarantee exhaustive behavioral coverage.
 - Deployment would require production-grade secrets, TLS, database credentials, and infrastructure configuration.
@@ -1097,7 +1240,7 @@ main
         |
         +-- feature/advanced-calculations
         |
-        +-- Report & History feature branch (planned)
+        +-- feature/calculation-reports
 ```
 
 Development practices:
@@ -1115,7 +1258,7 @@ Development practices:
 
 Merge commits preserve the individual feature development histories.
 
-The `main` branch will receive the completed final project after all three features have been integrated and verified.
+The `main` branch will receive the completed final project after all three features have been integrated and verified. Feature 3 is implemented locally on `feature/calculation-reports`; its Docker verification, remote CI/CD run, merge into `final-project`, and final release are separate release milestones. Docker Hub tags should be verified against the deployed commit before claiming publication.
 
 ## Final Project Reflection
 
@@ -1155,7 +1298,17 @@ The automated test suite and application coverage measurements demonstrate conti
 
 ### Feature 3 — Report & Calculation History Dashboard
 
-Reflection will be added after implementation, testing, and integration.
+Implementing the reporting dashboard extended the application from calculation management to analytical reporting. I separated the reporting schemas and database services from the existing BREAD router so that validation, filtering, aggregation, and pagination could be tested independently.
+
+An important design decision was to apply the authenticated user's ownership condition to every reporting query. Statistics and history use the same filter conditions, and all reporting inputs are validated before querying the database.
+
+The reporting migration introduced creation timestamps without overwriting existing data or assigning fabricated historical dates. UTC boundaries and deterministic sorting required careful handling of equal timestamps and legacy records with unknown creation dates.
+
+During API integration, static reporting paths initially conflicted with the dynamic calculation ID path. I corrected the route ordering and later removed redundant endpoint definitions after the coverage report exposed unused statements. This taught me that passing API tests alone do not necessarily reveal duplicate or unreachable code.
+
+The dashboard required coordinating asynchronous statistics and history requests, safely constructing table rows, and managing pagination and filter state. Playwright tests exercised actual browser behavior, including loading, filtering, empty results, account isolation, logout, and mobile layout. A distribution-width test initially failed because the browser rounded CSS percentages; I corrected the assertion tolerance to reflect the browser's representation.
+
+This feature reinforced the importance of database migration safety, server-side authorization, meaningful coverage analysis, and reliable frontend testing. It also identified practical future improvements such as report exports, cursor-based pagination, optimized indexes, and consistent snapshots during concurrent changes.
 
 ### Overall Reflection
 
@@ -1165,5 +1318,5 @@ Maintaining the original BREAD functionality throughout development demonstrates
 
 The project combines backend development, frontend integration, database management, security, automated quality assurance, containerization, and CI/CD into a complete software development workflow.
 
-Future improvements may include production-grade session management, additional authentication protections, database migration downgrade support, expanded reporting functionality, and more comprehensive behavioral coverage.
+I learned that meaningful automated assertions, layered architecture, and careful handling of data integrity are as important as reaching a numerical coverage target. Troubleshooting migration behavior, route registration, numerical edge cases, and asynchronous browser tests helped me understand how backend, frontend, and deployment decisions interact.
 

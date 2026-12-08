@@ -21,3 +21,7 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+.git/
+.github/
+docs/
+README.md
