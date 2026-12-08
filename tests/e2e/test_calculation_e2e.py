@@ -1179,6 +1179,30 @@ def test_invalid_advanced_edit_preserves_calculation(
         exact=True,
     ).click()
 
+    # Wait for the asynchronous edit request to complete.
+    expect(
+        page.locator("#form-title")
+    ).to_have_text("Edit Calculation")
+
+    expect(
+        page.locator("#save-button")
+    ).to_have_text("Update Calculation")
+
+    # Confirm that the original calculation has been loaded.
+    expect(
+        page.locator("#a")
+    ).to_have_value("2")
+
+    expect(
+        page.locator("#b")
+    ).to_have_value("5")
+
+    expect(
+        page.locator("#type")
+    ).to_have_value("Power")
+
+    # Enter invalid calculation values only after
+    # the asynchronous edit operation has completed.
     page.fill("#a", invalid_a)
     page.fill("#b", invalid_b)
 
@@ -1186,6 +1210,19 @@ def test_invalid_advanced_edit_preserves_calculation(
         "#type",
         invalid_type,
     )
+
+    # Confirm the intended invalid values before submission.
+    expect(
+        page.locator("#a")
+    ).to_have_value(invalid_a)
+
+    expect(
+        page.locator("#b")
+    ).to_have_value(invalid_b)
+
+    expect(
+        page.locator("#type")
+    ).to_have_value(invalid_type)
 
     page.locator("#save-button").click()
 
