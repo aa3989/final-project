@@ -47,7 +47,7 @@ class Calculation(Base):
         DateTime(timezone=True),
         nullable=True,
         server_default=func.now(),
-    )    
+    )
 
     __table_args__ = (
         CheckConstraint(
