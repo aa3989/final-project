@@ -1,5 +1,6 @@
 """Unit tests for database session and initialization helpers."""
 import runpy
+import importlib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -73,26 +74,54 @@ def test_drop_db_removes_tables():
 
 
 
+
 def test_database_init_module_entrypoint():
     """Cover database initialization when run as __main__."""
 
     module_path = Path(database_init.__file__)
 
+    # Retrieve the current modules to avoid stale references
+    # caused by other tests reloading database modules.
+    database_module = importlib.import_module("app.database")
+    migrations_module = importlib.import_module("app.migrations")
+
     with (
-        patch.object(database_init.engine, "begin") as mock_begin,
-        patch(
-            "sqlalchemy.schema.MetaData.create_all"
+        patch.object(
+            database_module, "engine"
+        ) as mock_engine,
+        patch.object(
+            database_module.Base.metadata, "create_all"
         ) as mock_create_all,
-        patch(
-            "app.migrations.apply_migrations"
+        patch.object(
+            migrations_module, "apply_migrations"
         ) as mock_migrations,
     ):
-        connection = mock_begin.return_value.__enter__.return_value
+        connection = (
+            mock_engine.begin.return_value.__enter__.return_value
+        )
 
         runpy.run_path(
             str(module_path),
             run_name="__main__",
         )
 
-        mock_create_all.assert_called_once_with(bind=connection)
-        mock_migrations.assert_called_once_with(connection)
+        # Verify transactional initialization.
+        mock_engine.begin.assert_called_once_with()
+
+        # Verify the PostgreSQL advisory lock.
+        connection.execute.assert_called_once()
+
+        lock_statement = connection.execute.call_args.args[0]
+
+        assert str(lock_statement) == (
+            "SELECT pg_advisory_xact_lock(601, 26)"
+        )
+
+        # Verify table creation and migration execution.
+        mock_create_all.assert_called_once_with(
+            bind=connection
+        )
+
+        mock_migrations.assert_called_once_with(
+            connection
+        )
