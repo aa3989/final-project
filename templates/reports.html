@@ -790,7 +790,378 @@
 
     </main>
 
-    <!-- Reporting JavaScript will be added in Step 46. -->
+    
+<script>
+    "use strict";
+
+    const token = localStorage.getItem("access_token");
+
+    const operationLabels = Object.freeze({
+        Add: "Addition",
+        Sub: "Subtraction",
+        Multiply: "Multiplication",
+        Divide: "Division",
+        Power: "Exponentiation",
+        Mod: "Modulus"
+    });
+
+    const reportState = {
+        filters: {
+            operation: "",
+            start_date: "",
+            end_date: ""
+        },
+        page: 1,
+        pageSize: 10,
+        totalPages: 0,
+        loading: false
+    };
+
+    const elements = {
+        reportContent: document.getElementById(
+            "report-content"
+        ),
+        message: document.getElementById("message"),
+        loadingState: document.getElementById(
+            "loading-state"
+        ),
+        totalCalculations: document.getElementById(
+            "total-calculations"
+        ),
+        averageResult: document.getElementById(
+            "average-result"
+        ),
+        minimumResult: document.getElementById(
+            "minimum-result"
+        ),
+        maximumResult: document.getElementById(
+            "maximum-result"
+        ),
+        logout: document.getElementById("logout")
+    };
+
+
+    /**
+     * Remove the local authentication token and redirect.
+     */
+    function redirectToLogin() {
+        localStorage.removeItem("access_token");
+
+        elements.reportContent.hidden = true;
+
+        window.location.replace("/login");
+    }
+
+
+    /**
+     * Display accessible feedback to the user.
+     */
+    function showMessage(message, type = "info") {
+        elements.message.textContent = message;
+        elements.message.className = type;
+    }
+
+
+    /**
+     * Clear the current feedback message.
+     */
+    function clearMessage() {
+        elements.message.textContent = "";
+        elements.message.className = "";
+    }
+
+
+    /**
+     * Update the dashboard loading state.
+     */
+    function setLoading(isLoading) {
+        reportState.loading = isLoading;
+
+        elements.loadingState.hidden = !isLoading;
+
+        elements.reportContent.setAttribute(
+            "aria-busy",
+            String(isLoading)
+        );
+    }
+
+
+    /**
+     * Convert API validation errors into readable messages.
+     */
+    function getErrorMessage(data, fallback) {
+        if (typeof data?.error === "string") {
+            return data.error;
+        }
+
+        if (typeof data?.detail === "string") {
+            return data.detail;
+        }
+
+        if (Array.isArray(data?.detail)) {
+            const messages = data.detail
+                .map(item => item.msg)
+                .filter(message => typeof message === "string");
+
+            if (messages.length > 0) {
+                return messages.join("; ");
+            }
+        }
+
+        return fallback;
+    }
+
+
+    /**
+     * Send an authenticated GET request to the reporting API.
+     */
+    async function apiRequest(path) {
+        if (!token) {
+            redirectToLogin();
+            throw new Error("Authentication required.");
+        }
+
+        const response = await fetch(path, {
+            method: "GET",
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Accept": "application/json"
+            },
+            cache: "no-store"
+        });
+
+        if (response.status === 401) {
+            redirectToLogin();
+
+            throw new Error(
+                "Your session has expired. Please log in again."
+            );
+        }
+
+        let data;
+
+        try {
+            data = await response.json();
+        } catch {
+            throw new Error(
+                "The server returned an invalid response."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                getErrorMessage(
+                    data,
+                    `Request failed (${response.status}).`
+                )
+            );
+        }
+
+        return data;
+    }
+
+
+    /**
+     * Construct query parameters from active report filters.
+     */
+    function buildFilterParams() {
+        const params = new URLSearchParams();
+
+        for (const [name, value] of Object.entries(
+            reportState.filters
+        )) {
+            if (value !== "") {
+                params.set(name, value);
+            }
+        }
+
+        return params;
+    }
+
+
+    /**
+     * Format finite calculation results for display.
+     */
+    function formatNumber(value) {
+        if (
+            value === null ||
+            value === undefined ||
+            typeof value !== "number" ||
+            !Number.isFinite(value)
+        ) {
+            return "—";
+        }
+
+        if (
+            value !== 0 &&
+            (
+                Math.abs(value) >= 1e12 ||
+                Math.abs(value) < 0.000001
+            )
+        ) {
+            return value.toExponential(6);
+        }
+
+        return value.toLocaleString("en-US", {
+            maximumFractionDigits: 6
+        });
+    }
+
+
+    /**
+     * Format operation percentages.
+     */
+    function formatPercentage(value) {
+        if (
+            typeof value !== "number" ||
+            !Number.isFinite(value)
+        ) {
+            return "0.0%";
+        }
+
+        return `${value.toFixed(1)}%`;
+    }
+
+
+    /**
+     * Render all six calculation operation distributions.
+     */
+    function renderDistribution(distribution) {
+        const operationData = new Map(
+            distribution.map(item => [
+                item.type,
+                item
+            ])
+        );
+
+        for (const operation of Object.keys(
+            operationLabels
+        )) {
+            const item = operationData.get(operation);
+
+            const count = item?.count ?? 0;
+
+            const percentage = Math.max(
+                0,
+                Math.min(
+                    100,
+                    item?.percentage ?? 0
+                )
+            );
+
+            const bar = document.getElementById(
+                `bar-${operation}`
+            );
+
+            const countLabel = document.getElementById(
+                `count-${operation}`
+            );
+
+            bar.style.width = `${percentage}%`;
+
+            countLabel.textContent =
+                `${formatNumber(count)} ` +
+                `(${formatPercentage(percentage)})`;
+        }
+    }
+
+
+    /**
+     * Update the summary cards and distribution chart.
+     */
+    function renderStatistics(statistics) {
+        elements.totalCalculations.textContent =
+            formatNumber(
+                statistics.total_calculations
+            );
+
+        elements.averageResult.textContent =
+            formatNumber(
+                statistics.average_result
+            );
+
+        elements.minimumResult.textContent =
+            formatNumber(
+                statistics.minimum_result
+            );
+
+        elements.maximumResult.textContent =
+            formatNumber(
+                statistics.maximum_result
+            );
+
+        renderDistribution(
+            statistics.operation_distribution
+        );
+    }
+
+
+    /**
+     * Retrieve statistics for the currently active filters.
+     */
+    async function fetchStatistics() {
+        const params = buildFilterParams();
+
+        const query = params.toString();
+
+        const url = query
+            ? `/calculations/stats?${query}`
+            : "/calculations/stats";
+
+        return await apiRequest(url);
+    }
+
+
+    /**
+     * Load and render statistics from the reporting API.
+     */
+    async function loadStatistics() {
+        if (reportState.loading) {
+            return;
+        }
+
+        clearMessage();
+        setLoading(true);
+
+        try {
+            const statistics = await fetchStatistics();
+
+            renderStatistics(statistics);
+
+        } catch (error) {
+            showMessage(
+                error.message ||
+                "Unable to load calculation statistics.",
+                "error"
+            );
+
+        } finally {
+            setLoading(false);
+        }
+    }
+
+
+    /**
+     * Initialize the reporting dashboard.
+     */
+    function initializeReports() {
+        elements.logout.addEventListener(
+            "click",
+            redirectToLogin
+        );
+
+        if (!token) {
+            redirectToLogin();
+            return;
+        }
+
+        loadStatistics();
+    }
+
+    initializeReports();
+
+</script>
+
 
 </body>
 </html>
