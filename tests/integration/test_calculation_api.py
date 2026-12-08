@@ -227,6 +227,8 @@ def test_delete_calculation(client, db_session):
         ("Sub", 5.0),
         ("Multiply", 50.0),
         ("Divide", 2.0),
+        ("Power", 100000.0),
+        ("Mod", 0.0),
     ],
 )
 def test_arithmetic_operations(client, operation, expected):
@@ -254,7 +256,7 @@ def test_arithmetic_operations(client, operation, expected):
     "payload",
     [
         {"a": 10.0, "b": 0.0, "type": "Divide"},
-        {"a": 10.0, "b": 5.0, "type": "Power"},
+        {"a": 10.0, "b": 5.0, "type": "Unknown"},
         {"a": "invalid", "b": 5.0, "type": "Add"},
         {"a": 10.0, "type": "Add"},
         {"a": 10.0, "b": 5.0},
@@ -634,3 +636,118 @@ def test_update_nonfinite_calculation(client):
     assert response.json()["b"] == 5.0
     assert response.json()["type"] == "Add"
     assert response.json()["result"] == 15.0
+
+
+@pytest.mark.parametrize(
+    "operation,a,b,expected",
+    [
+        ("Power", 2, 5, 32),
+        ("Mod", 17, 5, 2),
+    ],
+)
+def test_advanced_calculation_bread(
+    client,
+    db_session,
+    test_user,
+    operation,
+    a,
+    b,
+    expected,
+):
+    """Verify the complete advanced calculation lifecycle."""
+
+    # ADD
+    created = client.post(
+        "/calculations",
+        json={
+            "a": a,
+            "b": b,
+            "type": operation,
+        },
+    )
+
+    assert created.status_code == 201
+    data = created.json()
+
+    calculation_id = data["id"]
+
+    assert data["type"] == operation
+    assert data["result"] == pytest.approx(expected)
+    assert data["user_id"] == str(test_user.id)
+
+    # Verify database persistence.
+    stored = db_session.get(Calculation, calculation_id)
+
+    assert stored is not None
+    assert stored.type == operation
+    assert stored.result == pytest.approx(expected)
+
+    # BROWSE
+    response = client.get("/calculations")
+
+    assert response.status_code == 200
+    assert calculation_id in {
+        item["id"] for item in response.json()
+    }
+
+    # READ
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["result"] == pytest.approx(
+        expected
+    )
+
+    # EDIT
+    if operation == "Power":
+        updated_type = "Mod"
+        updated_a = 17
+        updated_b = 5
+        updated_result = 2
+    else:
+        updated_type = "Power"
+        updated_a = 2
+        updated_b = 5
+        updated_result = 32
+
+    response = client.put(
+        f"/calculations/{calculation_id}",
+        json={
+            "a": updated_a,
+            "b": updated_b,
+            "type": updated_type,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["type"] == updated_type
+    assert response.json()["result"] == pytest.approx(
+        updated_result
+    )
+
+    db_session.expire_all()
+    stored = db_session.get(Calculation, calculation_id)
+
+    assert stored.type == updated_type
+    assert stored.result == pytest.approx(updated_result)
+
+    # DELETE
+    response = client.delete(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 204
+
+    db_session.expire_all()
+
+    assert db_session.get(
+        Calculation, calculation_id
+    ) is None
+
+    response = client.get(
+        f"/calculations/{calculation_id}"
+    )
+
+    assert response.status_code == 404

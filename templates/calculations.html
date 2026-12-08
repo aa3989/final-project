@@ -271,6 +271,8 @@
             <option value="Sub">Subtraction</option>
             <option value="Multiply">Multiplication</option>
             <option value="Divide">Division</option>
+            <option value="Power">Power (a ^ b)</option>
+            <option value="Mod">Modulus (a % b)</option>
         </select>
 
         <button type="submit" id="save-button">
@@ -494,7 +496,9 @@
             "Add",
             "Sub",
             "Multiply",
-            "Divide"
+            "Divide",
+            "Power",
+            "Mod"
         ];
 
         if (!validOperations.includes(type)) {
@@ -506,6 +510,37 @@
         if (type === "Divide" && b === 0) {
             showMessage("Cannot divide by zero.", "error");
             return;
+        }
+    
+        // Prevent modulus by zero
+        if (type === "Mod" && b === 0) {
+            showMessage(
+                "Cannot calculate modulus by zero.",
+                "error"
+            );
+            return;
+        }
+
+        // Validate exponentiation operands
+        if (type === "Power") {
+
+            // Zero cannot be raised to a negative exponent
+            if (a === 0 && b < 0) {
+                showMessage(
+                    "Zero cannot be raised to a negative power.",
+                    "error"
+                );
+                return;
+            }
+
+            // Prevent unsupported complex number results
+            if (a < 0 && !Number.isInteger(b)) {
+                showMessage(
+                    "Complex number results are not supported.",
+                    "error"
+                );
+                return;
+            }
         }
 
         const saveButton = document.getElementById("save-button");

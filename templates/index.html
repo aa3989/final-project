@@ -1,47 +1,28 @@
 <!DOCTYPE html>
 <!--
     Document Type Declaration (DOCTYPE)
-    
-    The <!DOCTYPE html> declaration defines the document type and version of HTML.
-    It ensures that the browser interprets the document as an HTML5 document.
-    This declaration is mandatory and should be the very first line in your HTML document.
+
+    Defines the document as an HTML5 document and ensures
+    that the browser interprets it correctly.
 -->
 
 <html lang="en">
 <!--
-    <html> Tag
-    
-    The <html> element is the root element of an HTML page. It encapsulates all other elements
-    within the document. The lang="en" attribute specifies that the language of the document is English,
-    which aids in accessibility and SEO (Search Engine Optimization).
+    The <html> element is the root element of the document.
+    The lang attribute improves accessibility and SEO.
 -->
+
 <head>
     <!--
-        <head> Section
-        
-        The <head> element contains meta-information about the HTML document, such as its title,
-        character set, linked resources like CSS and JavaScript files, and other metadata.
-        This information is not displayed directly on the web page.
+        The <head> section contains document metadata,
+        the page title, and CSS styling.
     -->
-    
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!--
-        <meta> Tag: Character Set
-        
-        The <meta charset="UTF-8"> tag specifies the character encoding for the HTML document.
-        UTF-8 is a widely used encoding that supports virtually all characters from all languages,
-        ensuring that text is rendered correctly.
-    -->
-    
+
     <title>Hello World & Calculator Demo</title>
-    <!--
-        <title> Tag
-        
-        The <title> element defines the title of the HTML document, which appears in the browser's
-        title bar or tab. It is also used by search engines to understand the content of the page.
-    -->
-    
+
     <style>
         :root {
             color-scheme: dark;
@@ -178,221 +159,376 @@
             }
         }
     </style>
+
 </head>
+
 <body>
     <!--
-        <body> Section
-        
-        The <body> element contains all the contents of an HTML document, such as text, images,
-        links, buttons, and other media. Everything within the <body> tag is rendered on the
-        web page and visible to users.
+        The <body> section contains the visible calculator
+        interface, navigation links, and JavaScript logic.
     -->
-    
-
 
     <h1>Advanced Calculator</h1>
-    <!--
-        <h1> Tag: Heading
-        
-        The <h1> element represents the most important heading on the page. It is typically used
-        for the main title or headline. Search engines give significant weight to <h1> tags for SEO.
-    -->
-    
+
     <div class="calculator">
         <!--
-            <div> Element with "calculator" Class
-            
-            The <div> element is a generic container used to group other elements. The class="calculator"
-            attribute assigns the "calculator" class to this <div>, allowing it to be styled using CSS.
-            This section contains the calculator interface, including input fields and buttons.
+            Calculator Container
+
+            Groups the numeric input fields, arithmetic
+            operation buttons, and calculation result.
         -->
-        
-        
-        <input type="number" id="a" placeholder="First number">
+
+        <input
+            type="number"
+            id="a"
+            step="any"
+            placeholder="First number"
+            aria-label="First number"
+        >
         <!--
-            <input> Element: First Number Input
-            
-            - type="number": Specifies that the input should accept numeric values.
-            - id="a": Assigns a unique identifier "a" to this input, allowing it to be accessed via JavaScript.
-            - placeholder="First number": Displays the text "First number" inside the input field as a hint to the user.
+            First Number Input
+
+            - type="number": Accepts numeric input.
+            - id="a": Identifies the first operand.
+            - step="any": Supports integer and decimal values.
+            - placeholder: Provides an input hint.
+            - aria-label: Improves screen reader accessibility.
         -->
-        
-        <input type="number" id="b" placeholder="Second number"><br>
+
+        <input
+            type="number"
+            id="b"
+            step="any"
+            placeholder="Second number"
+            aria-label="Second number"
+        ><br>
         <!--
-            <input> Element: Second Number Input
-            
-            - type="number": Specifies that the input should accept numeric values.
-            - id="b": Assigns a unique identifier "b" to this input, allowing it to be accessed via JavaScript.
-            - placeholder="Second number": Displays the text "Second number" inside the input field as a hint to the user.
-            
-            <br> Tag: Line Break
-            
-            Inserts a line break after the second input field, moving subsequent elements to the next line.
+            Second Number Input
+
+            - type="number": Accepts numeric input.
+            - id="b": Identifies the second operand.
+            - step="any": Supports decimal operands and
+              fractional exponents.
+            - placeholder: Provides an input hint.
+            - aria-label: Improves screen reader accessibility.
         -->
-        
-        <button onclick="calculate('add')">Add</button>
+
+        <button type="button" onclick="calculate('add')">
+            Add
+        </button>
         <!--
-            <button> Element: Add Button
-            
-            - onclick="calculate('add')": Sets up an event handler that calls the JavaScript function "calculate"
-              with the argument 'add' when the button is clicked.
-            - "Add": The text displayed on the button.
+            Addition Button
+
+            Calls the calculate() function with 'add'
+            and sends a POST request to /add.
         -->
-        
-        <button onclick="calculate('subtract')">Subtract</button>
+
+        <button type="button" onclick="calculate('subtract')">
+            Subtract
+        </button>
         <!--
-            <button> Element: Subtract Button
-            
-            - onclick="calculate('subtract')": Sets up an event handler that calls the JavaScript function "calculate"
-              with the argument 'subtract' when the button is clicked.
-            - "Subtract": The text displayed on the button.
+            Subtraction Button
+
+            Calls the calculate() function with 'subtract'
+            and sends a POST request to /subtract.
         -->
-        
-        <button onclick="calculate('multiply')">Multiply</button>
+
+        <button type="button" onclick="calculate('multiply')">
+            Multiply
+        </button>
         <!--
-            <button> Element: Multiply Button
-            
-            - onclick="calculate('multiply')": Sets up an event handler that calls the JavaScript function "calculate"
-              with the argument 'multiply' when the button is clicked.
-            - "Multiply": The text displayed on the button.
+            Multiplication Button
+
+            Calls the calculate() function with 'multiply'
+            and sends a POST request to /multiply.
         -->
-        
-        <button onclick="calculate('divide')">Divide</button>
+
+        <button type="button" onclick="calculate('divide')">
+            Divide
+        </button>
         <!--
-            <button> Element: Divide Button
-            
-            - onclick="calculate('divide')": Sets up an event handler that calls the JavaScript function "calculate"
-              with the argument 'divide' when the button is clicked.
-            - "Divide": The text displayed on the button.
+            Division Button
+
+            Calls the calculate() function with 'divide'
+            and sends a POST request to /divide.
         -->
-        
+
+        <button type="button" onclick="calculate('power')">
+            Power
+        </button>
+        <!--
+            Exponentiation Button
+
+            Calls the calculate() function with 'power'
+            and sends a POST request to /power.
+
+            Raises the first operand to the power of the
+            second operand.
+
+            Example: 2 raised to the power of 5 = 32.
+        -->
+
+        <button type="button" onclick="calculate('modulus')">
+            Modulus
+        </button>
+        <!--
+            Modulus Button
+
+            Calls the calculate() function with 'modulus'
+            and sends a POST request to /modulus.
+
+            Calculates the remainder after dividing the
+            first operand by the second operand.
+
+            Example: 17 modulus 5 = 2.
+
+            The backend uses Python's modulus convention.
+        -->
+
         <div class="result" id="result" role="status"></div>
         <!--
-            <div> Element: Result Display
-            
-            - class="result": Assigns the "result" class to this <div>, allowing it to be styled using CSS.
-            - id="result": Assigns a unique identifier "result" to this <div>, enabling it to be accessed and manipulated via JavaScript.
-            
-            This <div> is used to display the result of the arithmetic operation or any error messages.
+            Result Display
+
+            - class="result": Applies result styling.
+            - id="result": Identifies the result container.
+            - role="status": Announces dynamic result updates
+              to assistive technologies.
+
+            Displays successful calculations in green
+            and validation or request errors in red.
         -->
+
     </div>
-    
+
+    <!--
+        Navigation Section
+
+        Provides access to registration, authentication,
+        and the authenticated calculation dashboard.
+    -->
+
+    <nav aria-label="Main navigation">
+        <a href="/register">Register</a>
+        |
+        <a href="/login">Login</a>
+        |
+        <a href="/my-calculations">My Calculations</a>
+    </nav>
+
     <script>
         /*
-            <script> Section: JavaScript
-            
-            The <script> element allows you to embed JavaScript code directly within the HTML document.
-            JavaScript is a programming language that enables interactive and dynamic content on web pages.
-            In this example, JavaScript is used to handle calculator operations by sending requests to the server
-            and updating the page based on the server's response.
+            JavaScript Calculator Logic
+
+            Handles arithmetic operations by validating
+            user input, sending requests to the backend,
+            and displaying calculation results or errors.
+
+            The backend remains responsible for performing
+            calculations and enforcing mathematical rules.
         */
-        
+
         async function calculate(operation) {
             /*
                 Function: calculate
-                
-                The 'calculate' function performs an arithmetic operation by sending a POST request
-                to the corresponding API endpoint. It retrieves the input values, sends them to the server,
-                and updates the result display based on the server's response.
-                
+
+                Performs an arithmetic operation by sending
+                a POST request to the corresponding API endpoint.
+
                 Parameters:
-                - operation (string): The arithmetic operation to perform ('add', 'subtract', 'multiply', 'divide').
-                
+                - operation (string): The arithmetic operation
+                  to perform.
+
+                Supported Operations:
+                - add: Addition
+                - subtract: Subtraction
+                - multiply: Multiplication
+                - divide: Division
+                - power: Exponentiation
+                - modulus: Modulus
+
                 Steps:
-                1. Retrieve the values from the input fields with IDs 'a' and 'b'.
-                2. Parse the retrieved values to floating-point numbers.
-                3. Send a POST request to the server at the endpoint corresponding to the operation.
-                4. Await the server's response and parse it as JSON.
-                5. Log the response status and data to the console for debugging purposes.
-                6. If the response is successful (status code 200), display the result.
-                7. If the response indicates an error, display the error message.
-                8. Handle any network or unexpected errors by displaying an error message.
+                1. Retrieve the numeric input values.
+                2. Parse the values as floating-point numbers.
+                3. Validate that both operands are finite.
+                4. Validate the requested operation.
+                5. Validate advanced mathematical operations.
+                6. Send a POST request to the backend API.
+                7. Parse the JSON response.
+                8. Display the result or error message.
+                9. Handle network and unexpected errors.
+
+                Note:
+                Public calculator operations do not save
+                results to the database. Users can save
+                calculations through My Calculations.
             */
-            
-            // Retrieve the value of the first input field (ID: 'a') and parse it as a float
-            const a = parseFloat(document.getElementById('a').value);
-            
-            // Retrieve the value of the second input field (ID: 'b') and parse it as a float
-            const b = parseFloat(document.getElementById('b').value);
-            
-            // Get the <div> element where the result or error message will be displayed
-            const resultElement = document.getElementById('result');
-    
+
+            // Retrieve and parse the first operand.
+            const a = parseFloat(
+                document.getElementById('a').value
+            );
+
+            // Retrieve and parse the second operand.
+            const b = parseFloat(
+                document.getElementById('b').value
+            );
+
+            // Retrieve the result display element.
+            const resultElement =
+                document.getElementById('result');
+
+            // Validate numeric operands.
+            // Reject empty inputs, NaN, and infinite values.
+            if (!Number.isFinite(a) || !Number.isFinite(b)) {
+                resultElement.innerText =
+                    'Error: Enter valid numbers.';
+
+                resultElement.className = 'result error';
+                return;
+            }
+
+            // Define the supported arithmetic operations.
+            const validOperations = [
+                'add',
+                'subtract',
+                'multiply',
+                'divide',
+                'power',
+                'modulus'
+            ];
+
+            // Reject unsupported operation names.
+            if (!validOperations.includes(operation)) {
+                resultElement.innerText =
+                    'Error: Invalid operation.';
+
+                resultElement.className = 'result error';
+                return;
+            }
+
+            // Prevent modulus by zero.
+            if (operation === 'modulus' && b === 0) {
+                resultElement.innerText =
+                    'Error: Cannot calculate modulus by zero.';
+
+                resultElement.className = 'result error';
+                return;
+            }
+
+            // Validate exponentiation operands.
+            if (operation === 'power') {
+
+                // Zero cannot be raised to a negative power.
+                if (a === 0 && b < 0) {
+                    resultElement.innerText =
+                        'Error: Zero cannot be raised to a negative power.';
+
+                    resultElement.className = 'result error';
+                    return;
+                }
+
+                // Reject negative bases with fractional exponents.
+                // Complex number results are not supported.
+                if (a < 0 && !Number.isInteger(b)) {
+                    resultElement.innerText =
+                        'Error: Complex number results are not supported.';
+
+                    resultElement.className = 'result error';
+                    return;
+                }
+            }
+
+            /*
+                Division-by-zero validation and exponentiation
+                overflow detection are handled by the backend.
+
+                Client-side validation improves usability but
+                does not replace server-side validation.
+            */
+
             try {
                 /*
                     Sending the POST Request
-                    
-                    - fetch('/' + operation, {...}): Sends a POST request to the server at the path corresponding
-                      to the operation (e.g., '/add', '/subtract').
-                      
-                    - method: 'POST': Specifies the HTTP method as POST, indicating that data is being sent to the server.
-                    
-                    - headers: { 'Content-Type': 'application/json' }: Sets the 'Content-Type' header to 'application/json',
-                      informing the server that the request body contains JSON data.
-                      
-                    - body: JSON.stringify({ a: a, b: b }): Converts the JavaScript object { a: a, b: b } into a JSON string
-                      to be sent in the request body.
+
+                    - fetch('/' + operation): Sends the request
+                      to the corresponding arithmetic endpoint.
+
+                    - method: 'POST': Specifies the HTTP method.
+
+                    - Content-Type: application/json:
+                      Indicates that the request body contains
+                      JSON-formatted data.
+
+                    - JSON.stringify(): Converts the operands
+                      into a JSON request body.
                 */
+
                 const response = await fetch('/' + operation, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ a: a, b: b })
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        a: a,
+                        b: b
+                    })
                 });
-                
-                // Await and parse the response as JSON
+
+                // Await and parse the JSON response.
                 const data = await response.json();
-                
-                // Log the response status and data to the browser's console for debugging
-                console.log('Response Status:', response.status);
-                console.log('Response Data:', data);
-                
+
+                // Display a successful calculation result.
                 if (response.ok) {
-                    /*
-                        Successful Response Handling
-                    
-                        - response.ok: A boolean indicating whether the HTTP status code is in the range 200-299,
-                          which means the request was successful.
-                          
-                        - resultElement.innerText: Updates the text inside the result <div> to display the result.
-                    */
-                    resultElement.innerText = 'Result: ' + data.result;
-                    resultElement.className = 'result success';
+                    resultElement.innerText =
+                        'Result: ' + data.result;
+
+                    resultElement.className =
+                        'result success';
+
                 } else {
                     /*
                         Error Response Handling
-                    
-                        - If the response is not successful, it is expected to contain an 'error' field with
-                          a descriptive message.
-                          
-                        - resultElement.innerText: Updates the text inside the result <div> to display the error message.
+
+                        Supports both custom API error responses
+                        and standard FastAPI detail responses.
+
+                        A fallback message is used when neither
+                        field contains a valid string.
                     */
-                    resultElement.innerText = 'Error: ' + data.error;
-                    resultElement.className = 'result error';
+
+                    const errorMessage =
+                        typeof data.error === 'string'
+                            ? data.error
+                            : typeof data.detail === 'string'
+                                ? data.detail
+                                : 'Request failed. Check your input.';
+
+                    resultElement.innerText =
+                        'Error: ' + errorMessage;
+
+                    resultElement.className =
+                        'result error';
                 }
+
             } catch (error) {
                 /*
-                    Catch Block: Handling Network or Unexpected Errors
-                
-                    - Any errors that occur during the fetch operation (e.g., network issues) are caught here.
-                    
-                    - console.error: Logs the error to the browser's console for debugging.
-                    
-                    - resultElement.innerText: Updates the text inside the result <div> to display the error message.
+                    Network and Unexpected Error Handling
+
+                    Handles failed network requests, unavailable
+                    servers, invalid JSON responses, and other
+                    unexpected request errors.
                 */
+
                 console.error('Fetch error:', error);
-                resultElement.innerText = 'Error: ' + error.message;
-                resultElement.className = 'result error';
+
+                resultElement.innerText =
+                    'Error: ' + error.message;
+
+                resultElement.className =
+                    'result error';
             }
         }
     </script>
+
 </body>
-
-<nav style="text-align: center; padding: 15px;">
-    <a href="/register">Register</a>
-    |
-    <a href="/login">Login</a>
-    |
-    <a href="/my-calculations">My Calculations</a>
-</nav>
-
 </html>
