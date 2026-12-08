@@ -271,6 +271,16 @@ def test_calculation_bread(
         ("2.5", "3.5", "Add", "6"),
         ("-10", "5", "Multiply", "-50"),
         ("0", "5", "Add", "5"),
+
+        # Advanced calculation operations
+        ("2", "5", "Power", "32"),
+        ("2", "-3", "Power", "0.125"),
+        ("9", "0.5", "Power", "3"),
+        ("-2", "3", "Power", "-8"),
+        ("0", "0", "Power", "1"),
+        ("17", "5", "Mod", "2"),
+        ("-17", "5", "Mod", "3"),
+        ("5.5", "2", "Mod", "1.5"),
     ],
 )
 def test_calculation_operations(
@@ -720,3 +730,516 @@ def test_cancel_calculation_deletion(
     expect(
         row.locator("td").nth(4)
     ).to_have_text("15")
+
+
+
+# ============================================================
+# ADVANCED PUBLIC CALCULATOR: VALID OPERATIONS
+# ============================================================
+
+@pytest.mark.parametrize(
+    "a,b,operation,expected",
+    [
+        ("2", "5", "Power", "32"),
+        ("2", "-3", "Power", "0.125"),
+        ("9", "0.5", "Power", "3"),
+        ("-2", "3", "Power", "-8"),
+        ("0", "0", "Power", "1"),
+        ("17", "5", "Modulus", "2"),
+        ("-17", "5", "Modulus", "3"),
+        ("5.5", "2", "Modulus", "1.5"),
+    ],
+)
+def test_public_advanced_calculator(
+    page,
+    fastapi_server,
+    db_session,
+    a,
+    b,
+    operation,
+    expected,
+):
+    """Verify advanced operations on the public calculator."""
+
+    page.goto(f"{BASE_URL}/")
+
+    # Public calculations must not require authentication.
+    assert page.evaluate(
+        "localStorage.getItem('access_token')"
+    ) is None
+
+    page.fill("#a", a)
+    page.fill("#b", b)
+
+    page.get_by_role(
+        "button",
+        name=operation,
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#result")
+    ).to_have_text(f"Result: {expected}")
+
+    expect(
+        page.locator("#result")
+    ).to_have_class("result success")
+
+
+# ============================================================
+# ADVANCED PUBLIC CALCULATOR: INVALID OPERATIONS
+# ============================================================
+
+@pytest.mark.parametrize(
+    "a,b,operation,message",
+    [
+        (
+            "0",
+            "-1",
+            "Power",
+            "Zero cannot be raised to a negative power.",
+        ),
+        (
+            "-4",
+            "0.5",
+            "Power",
+            "Complex number results are not supported.",
+        ),
+        (
+            "10",
+            "1000",
+            "Power",
+            "Result exceeds the supported numeric range.",
+        ),
+        (
+            "10",
+            "0",
+            "Modulus",
+            "Cannot calculate modulus by zero.",
+        ),
+        (
+            "",
+            "5",
+            "Power",
+            "Enter valid numbers.",
+        ),
+        (
+            "10",
+            "",
+            "Modulus",
+            "Enter valid numbers.",
+        ),
+    ],
+)
+def test_public_advanced_calculator_invalid(
+    page,
+    fastapi_server,
+    db_session,
+    a,
+    b,
+    operation,
+    message,
+):
+    """Verify public calculator validation and error feedback."""
+
+    page.goto(f"{BASE_URL}/")
+
+    page.fill("#a", a)
+    page.fill("#b", b)
+
+    page.get_by_role(
+        "button",
+        name=operation,
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#result")
+    ).to_contain_text(message)
+
+    expect(
+        page.locator("#result")
+    ).to_have_class("result error")
+
+
+# ============================================================
+# ADVANCED DASHBOARD: INVALID OPERATIONS
+# ============================================================
+
+@pytest.mark.parametrize(
+    "a,b,operation,message",
+    [
+        (
+            "0",
+            "-1",
+            "Power",
+            "Zero cannot be raised to a negative power.",
+        ),
+        (
+            "-4",
+            "0.5",
+            "Power",
+            "Complex number results are not supported.",
+        ),
+        (
+            "10",
+            "1000",
+            "Power",
+            "Result exceeds the supported numeric range.",
+        ),
+        (
+            "10",
+            "0",
+            "Mod",
+            "Cannot calculate modulus by zero.",
+        ),
+    ],
+)
+def test_dashboard_invalid_advanced_calculation(
+    page,
+    fastapi_server,
+    db_session,
+    a,
+    b,
+    operation,
+    message,
+):
+    """Reject invalid advanced calculations through the UI."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+    page.fill("#a", a)
+    page.fill("#b", b)
+    page.select_option("#type", operation)
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_contain_text(message)
+
+    expect(
+        page.locator("#message")
+    ).to_have_class("error")
+
+    # Verify no invalid calculation appears in the history.
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+    # Verify no invalid calculation persists in PostgreSQL.
+    page.reload()
+
+    expect(
+        page.locator("#calculation-list tr")
+    ).to_have_count(0)
+
+
+# ============================================================
+# ADVANCED CALCULATIONS: COMPLETE BREAD LIFECYCLE
+# ============================================================
+
+@pytest.mark.parametrize(
+    "a,b,operation,expected,"
+    "updated_a,updated_b,updated_type,updated_result",
+    [
+        (
+            "2", "5", "Power", "32",
+            "17", "5", "Mod", "2",
+        ),
+        (
+            "17", "5", "Mod", "2",
+            "2", "5", "Power", "32",
+        ),
+    ],
+)
+def test_advanced_calculation_bread(
+    page,
+    fastapi_server,
+    db_session,
+    a,
+    b,
+    operation,
+    expected,
+    updated_a,
+    updated_b,
+    updated_type,
+    updated_result,
+):
+    """Verify the complete advanced calculation lifecycle."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    rows = page.locator("#calculation-list tr")
+
+    expect(rows).to_have_count(0)
+
+    # ADD
+    create_calculation(
+        page,
+        a=a,
+        b=b,
+        operation=operation,
+    )
+
+    expect(rows).to_have_count(1)
+
+    calculation_id = rows.first.get_attribute("data-id")
+
+    assert calculation_id is not None
+
+    row = page.locator(
+        f'tr[data-id="{calculation_id}"]'
+    )
+
+    expect(
+        row.locator("td").nth(3)
+    ).to_have_text(operation)
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text(expected)
+
+    # BROWSE: Verify persistence after refreshing.
+    page.reload()
+
+    expect(row).to_be_visible()
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text(expected)
+
+    # READ
+    row.get_by_role(
+        "button",
+        name="View",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#details")
+    ).to_contain_text(f"Operation: {operation}")
+
+    expect(
+        page.locator("#details")
+    ).to_contain_text(f"Result: {expected}")
+
+    # EDIT
+    row.get_by_role(
+        "button",
+        name="Edit",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#form-title")
+    ).to_have_text("Edit Calculation")
+
+    expect(
+        page.locator("#a")
+    ).to_have_value(a)
+
+    expect(
+        page.locator("#b")
+    ).to_have_value(b)
+
+    expect(
+        page.locator("#type")
+    ).to_have_value(operation)
+
+    page.fill("#a", updated_a)
+    page.fill("#b", updated_b)
+
+    page.select_option(
+        "#type",
+        updated_type,
+    )
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text(
+        "Calculation updated successfully!"
+    )
+
+    # Verify the same record was updated.
+    expect(rows).to_have_count(1)
+
+    expect(
+        row.locator("td").nth(3)
+    ).to_have_text(updated_type)
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text(updated_result)
+
+    # Verify the updated calculation persists.
+    page.reload()
+
+    expect(row).to_be_visible()
+
+    expect(
+        row.locator("td").nth(3)
+    ).to_have_text(updated_type)
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text(updated_result)
+
+    # DELETE: Accept the confirmation dialog.
+    page.once(
+        "dialog",
+        lambda dialog: dialog.accept(),
+    )
+
+    row.get_by_role(
+        "button",
+        name="Delete",
+        exact=True,
+    ).click()
+
+    expect(
+        page.locator("#message")
+    ).to_have_text(
+        "Calculation deleted successfully!"
+    )
+
+    expect(rows).to_have_count(0)
+
+    # Verify deletion persists after refreshing.
+    page.reload()
+
+    expect(rows).to_have_count(0)
+
+
+# ============================================================
+# ADVANCED CALCULATIONS: INVALID EDIT PROTECTION
+# ============================================================
+
+@pytest.mark.parametrize(
+    "invalid_a,invalid_b,invalid_type,message",
+    [
+        (
+            "17",
+            "0",
+            "Mod",
+            "Cannot calculate modulus by zero.",
+        ),
+        (
+            "10",
+            "1000",
+            "Power",
+            "Result exceeds the supported numeric range.",
+        ),
+    ],
+)
+def test_invalid_advanced_edit_preserves_calculation(
+    page,
+    fastapi_server,
+    db_session,
+    invalid_a,
+    invalid_b,
+    invalid_type,
+    message,
+):
+    """Verify invalid edits preserve existing saved data."""
+
+    user = create_test_user(page)
+    login_user(page, user)
+
+    create_calculation(
+        page,
+        a="2",
+        b="5",
+        operation="Power",
+    )
+
+    rows = page.locator("#calculation-list tr")
+
+    expect(rows).to_have_count(1)
+
+    calculation_id = rows.first.get_attribute("data-id")
+
+    assert calculation_id is not None
+
+    row = page.locator(
+        f'tr[data-id="{calculation_id}"]'
+    )
+
+    row.get_by_role(
+        "button",
+        name="Edit",
+        exact=True,
+    ).click()
+
+    page.fill("#a", invalid_a)
+    page.fill("#b", invalid_b)
+
+    page.select_option(
+        "#type",
+        invalid_type,
+    )
+
+    page.locator("#save-button").click()
+
+    expect(
+        page.locator("#message")
+    ).to_contain_text(message)
+
+    expect(
+        page.locator("#message")
+    ).to_have_class("error")
+
+    # Original calculation must remain unchanged.
+    expect(
+        row.locator("td").nth(1)
+    ).to_have_text("2")
+
+    expect(
+        row.locator("td").nth(2)
+    ).to_have_text("5")
+
+    expect(
+        row.locator("td").nth(3)
+    ).to_have_text("Power")
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("32")
+
+    # Cancel the invalid edit.
+    page.locator("#cancel-edit").click()
+
+    expect(
+        page.locator("#form-title")
+    ).to_have_text("Add Calculation")
+
+    # Verify the original values persist after refreshing.
+    page.reload()
+
+    expect(rows).to_have_count(1)
+
+    expect(row).to_be_visible()
+
+    expect(
+        row.locator("td").nth(1)
+    ).to_have_text("2")
+
+    expect(
+        row.locator("td").nth(2)
+    ).to_have_text("5")
+
+    expect(
+        row.locator("td").nth(3)
+    ).to_have_text("Power")
+
+    expect(
+        row.locator("td").nth(4)
+    ).to_have_text("32")
