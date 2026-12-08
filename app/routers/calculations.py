@@ -1,5 +1,13 @@
 import math
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Annotated
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -11,6 +19,18 @@ from app.schemas.calculation import (
 from app.operations.factory import CalculationFactory
 from app.auth.dependencies import get_current_active_user
 from app.schemas.user import UserResponse
+
+from app.schemas.report import (
+    ReportFilters,
+    HistoryFilters,
+    ReportStatistics,
+    HistoryPage,
+)
+
+from app.services.reports import (
+    get_report_statistics,
+    get_calculation_history,
+)
 
 router = APIRouter(
     prefix="/calculations",
@@ -109,11 +129,96 @@ def browse_calculations(
     return calculations
 
 
+
+@router.get(
+    "/stats",
+    response_model=ReportStatistics,
+    status_code=status.HTTP_200_OK,
+    summary="Get calculation statistics",
+)
+def calculation_statistics(
+    filters: Annotated[ReportFilters, Query()],
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    """Return filtered statistics for the authenticated user."""
+
+    return get_report_statistics(
+        db,
+        current_user.id,
+        filters,
+    )
+
+
+@router.get(
+    "/history",
+    response_model=HistoryPage,
+    status_code=status.HTTP_200_OK,
+    summary="Get calculation history",
+)
+def calculation_history(
+    filters: Annotated[HistoryFilters, Query()],
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    """Return filtered and paginated history for the user."""
+
+    return get_calculation_history(
+        db,
+        current_user.id,
+        filters,
+    )
+
+
 @router.get(
     "/{calculation_id}",
     response_model=CalculationRead,
     status_code=status.HTTP_200_OK,
 )
+def read_calculation(
+    calculation_id: int,
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    """Retrieve a specific calculation belonging to the logged-in user."""
+
+    return get_owned_calculation(
+        calculation_id,
+        current_user.id,
+        db,
+    )
+
+
+
+@router.get(
+    "/history",
+    response_model=HistoryPage,
+    status_code=status.HTTP_200_OK,
+    summary="Get calculation history",
+)
+def calculation_history(
+    filters: Annotated[HistoryFilters, Query()],
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    """Return filtered and paginated history for the user."""
+
+    return get_calculation_history(
+        db,
+        current_user.id,
+        filters,
+    )
+
+
+
 def read_calculation(
     calculation_id: int,
     db: Session = Depends(get_db),
