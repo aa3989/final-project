@@ -5,7 +5,14 @@ from fastapi.responses import JSONResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator  # Use @validator for Pydantic 1.x
 from fastapi.exceptions import RequestValidationError
-from app.operations import add, subtract, multiply, divide  # Ensure correct import path
+from app.operations import (
+    add,
+    subtract,
+    multiply,
+    divide,
+    power,
+    modulus,
+)
 from app.routers.users import router as users_router
 from app.routers.calculations import router as calculations_router
 from app.routers.users import auth_router
@@ -125,6 +132,47 @@ async def divide_route(operation: OperationRequest):
     except Exception as e:
         logger.error(f"Divide Operation Internal Error: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+@app.post(
+    "/power",
+    response_model=OperationResponse,
+    responses={400: {"model": ErrorResponse}},
+)
+async def power_route(operation: OperationRequest):
+    """Raise the first number to the power of the second."""
+
+    try:
+        result = power(operation.a, operation.b)
+        return OperationResponse(result=result)
+
+    except ValueError as exc:
+        logger.error("Power Operation Error: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+
+@app.post(
+    "/modulus",
+    response_model=OperationResponse,
+    responses={400: {"model": ErrorResponse}},
+)
+async def modulus_route(operation: OperationRequest):
+    """Calculate the remainder after division."""
+
+    try:
+        result = modulus(operation.a, operation.b)
+        return OperationResponse(result=result)
+
+    except ValueError as exc:
+        logger.error("Modulus Operation Error: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
 
 @app.get("/register")
 async def register_page(request: Request):
