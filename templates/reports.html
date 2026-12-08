@@ -817,28 +817,37 @@
         loading: false
     };
 
+
     const elements = {
-        reportContent: document.getElementById(
-            "report-content"
-        ),
+        reportContent: document.getElementById("report-content"),
         message: document.getElementById("message"),
-        loadingState: document.getElementById(
-            "loading-state"
-        ),
+        loadingState: document.getElementById("loading-state"),
+
         totalCalculations: document.getElementById(
             "total-calculations"
         ),
-        averageResult: document.getElementById(
-            "average-result"
-        ),
-        minimumResult: document.getElementById(
-            "minimum-result"
-        ),
-        maximumResult: document.getElementById(
-            "maximum-result"
-        ),
+        averageResult: document.getElementById("average-result"),
+        minimumResult: document.getElementById("minimum-result"),
+        maximumResult: document.getElementById("maximum-result"),
+
+        filtersForm: document.getElementById("report-filters"),
+        operationFilter: document.getElementById("operation-filter"),
+        startDate: document.getElementById("start-date"),
+        endDate: document.getElementById("end-date"),
+        applyFilters: document.getElementById("apply-filters"),
+        resetFilters: document.getElementById("reset-filters"),
+
+        historyList: document.getElementById("history-list"),
+        emptyState: document.getElementById("empty-state"),
+        pageSize: document.getElementById("page-size"),
+        previousPage: document.getElementById("previous-page"),
+        nextPage: document.getElementById("next-page"),
+        pageInfo: document.getElementById("page-info"),
+        recordCount: document.getElementById("record-count"),
+
         logout: document.getElementById("logout")
     };
+
 
 
     /**
@@ -874,6 +883,7 @@
     /**
      * Update the dashboard loading state.
      */
+
     function setLoading(isLoading) {
         reportState.loading = isLoading;
 
@@ -883,7 +893,33 @@
             "aria-busy",
             String(isLoading)
         );
+
+        elements.operationFilter.disabled = isLoading;
+        elements.startDate.disabled = isLoading;
+        elements.endDate.disabled = isLoading;
+
+        elements.applyFilters.disabled = isLoading;
+        elements.resetFilters.disabled = isLoading;
+        elements.pageSize.disabled = isLoading;
+
+        updatePaginationControls();
     }
+
+
+    /**
+     * Enable or disable pagination buttons.
+     */
+    function updatePaginationControls() {
+        elements.previousPage.disabled =
+            reportState.loading ||
+            reportState.page <= 1;
+
+        elements.nextPage.disabled =
+            reportState.loading ||
+            reportState.totalPages === 0 ||
+            reportState.page >= reportState.totalPages;
+    }
+
 
 
     /**
@@ -1113,9 +1149,166 @@
 
 
     /**
-     * Load and render statistics from the reporting API.
+     * Retrieve filtered and paginated calculation history.
      */
-    async function loadStatistics() {
+    async function fetchHistory() {
+        const params = buildFilterParams();
+
+        params.set("page", String(reportState.page));
+
+        params.set(
+            "page_size",
+            String(reportState.pageSize)
+        );
+
+        return await apiRequest(
+            `/calculations/history?${params.toString()}`
+        );
+    }
+
+
+    /**
+     * Format a creation timestamp in UTC.
+     */
+    function formatTimestamp(value) {
+        if (!value) {
+            return "Unknown";
+        }
+
+        const timestamp = new Date(value);
+
+        if (Number.isNaN(timestamp.getTime())) {
+            return "Unknown";
+        }
+
+        return timestamp.toISOString()
+            .slice(0, 19)
+            .replace("T", " ") + " UTC";
+    }
+
+
+    /**
+     * Create a safe table cell using textContent.
+     */
+    function createHistoryCell(value, numeric = false) {
+        const cell = document.createElement("td");
+
+        cell.textContent = String(value);
+
+        if (numeric) {
+            cell.classList.add("numeric");
+        }
+
+        return cell;
+    }
+
+
+    /**
+     * Render saved calculation records.
+     */
+    function renderHistory(history) {
+        const fragment = document.createDocumentFragment();
+
+        for (const calculation of history.items) {
+            const row = document.createElement("tr");
+
+            row.dataset.id = String(calculation.id);
+
+            row.append(
+                createHistoryCell(calculation.id, true),
+
+                createHistoryCell(
+                    operationLabels[calculation.type] ??
+                    calculation.type
+                ),
+
+                createHistoryCell(
+                    formatNumber(calculation.a),
+                    true
+                ),
+
+                createHistoryCell(
+                    formatNumber(calculation.b),
+                    true
+                ),
+
+                createHistoryCell(
+                    formatNumber(calculation.result),
+                    true
+                ),
+
+                createHistoryCell(
+                    formatTimestamp(calculation.created_at)
+                )
+            );
+
+            fragment.appendChild(row);
+        }
+
+        elements.historyList.replaceChildren(fragment);
+
+        elements.emptyState.hidden =
+            history.items.length !== 0;
+
+        if (history.total === 0) {
+            elements.emptyState.textContent =
+                "No calculations match the selected filters.";
+        } else {
+            elements.emptyState.textContent =
+                "No calculations are available on this page.";
+        }
+
+        renderPagination(history);
+    }
+
+
+    /**
+     * Update pagination information.
+     */
+    function renderPagination(history) {
+        reportState.page = history.page;
+        reportState.pageSize = history.page_size;
+        reportState.totalPages = history.total_pages;
+
+        elements.pageSize.value =
+            String(history.page_size);
+
+        if (history.total_pages === 0) {
+            elements.pageInfo.textContent = "Page 0 of 0";
+
+            elements.recordCount.textContent =
+                "0 calculations";
+
+        } else {
+            elements.pageInfo.textContent =
+                `Page ${history.page} of ${history.total_pages}`;
+
+            if (history.items.length === 0) {
+                elements.recordCount.textContent =
+                    `0 records on this page (${history.total} total)`;
+
+            } else {
+                const first =
+                    (history.page - 1) * history.page_size + 1;
+
+                const last =
+                    first + history.items.length - 1;
+
+                elements.recordCount.textContent =
+                    `Showing ${first}–${last} of ` +
+                    `${history.total} calculations`;
+            }
+        }
+
+        updatePaginationControls();
+    }
+
+
+
+    /**
+     * Load statistics and history for the active filters.
+     */
+    async function loadReports() {
         if (reportState.loading) {
             return;
         }
@@ -1124,20 +1317,182 @@
         setLoading(true);
 
         try {
-            const statistics = await fetchStatistics();
+            const [statistics, history] = await Promise.all([
+                fetchStatistics(),
+                fetchHistory()
+            ]);
 
             renderStatistics(statistics);
+            renderHistory(history);
+
+            elements.reportContent.hidden = false;
 
         } catch (error) {
             showMessage(
                 error.message ||
-                "Unable to load calculation statistics.",
+                "Unable to load calculation reports.",
                 "error"
             );
+
+            // Clear stale results so they are not mistaken
+            // for the newly selected filters.
+            elements.totalCalculations.textContent = "—";
+            elements.averageResult.textContent = "—";
+            elements.minimumResult.textContent = "—";
+            elements.maximumResult.textContent = "—";
+
+            renderDistribution([]);
+
+            elements.historyList.replaceChildren();
+            elements.emptyState.hidden = true;
+
+            elements.pageInfo.textContent = "—";
+            elements.recordCount.textContent = "—";
+
+            reportState.totalPages = 0;
+            reportState.page = 1;
 
         } finally {
             setLoading(false);
         }
+    }
+
+
+    /**
+     * Read and validate the selected report filters.
+     */
+    function readFilters() {
+        const operation = elements.operationFilter.value;
+        const startDate = elements.startDate.value;
+        const endDate = elements.endDate.value;
+
+        if (
+            operation &&
+            !Object.hasOwn(operationLabels, operation)
+        ) {
+            throw new Error(
+                "Unsupported calculation type."
+            );
+        }
+
+        if (
+            startDate &&
+            endDate &&
+            startDate > endDate
+        ) {
+            throw new Error(
+                "Start date cannot be after end date."
+            );
+        }
+
+        return {
+            operation: operation,
+            start_date: startDate,
+            end_date: endDate
+        };
+    }
+
+
+    /**
+     * Apply the selected report filters.
+     */
+    async function applyReportFilters(event) {
+        event.preventDefault();
+
+        if (reportState.loading) {
+            return;
+        }
+
+        try {
+            reportState.filters = readFilters();
+
+            reportState.page = 1;
+
+            await loadReports();
+
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    }
+
+
+    /**
+     * Restore default report filters and pagination.
+     */
+    async function resetReportFilters() {
+        if (reportState.loading) {
+            return;
+        }
+
+        elements.filtersForm.reset();
+
+        elements.pageSize.value = "10";
+
+        reportState.filters = {
+            operation: "",
+            start_date: "",
+            end_date: ""
+        };
+
+        reportState.page = 1;
+        reportState.pageSize = 10;
+
+        await loadReports();
+    }
+
+
+    /**
+     * Change the number of displayed history records.
+     */
+    async function changePageSize() {
+        if (reportState.loading) {
+            return;
+        }
+
+        const size = Number(elements.pageSize.value);
+
+        const allowedSizes = [5, 10, 25, 50, 100];
+
+        if (!allowedSizes.includes(size)) {
+            elements.pageSize.value =
+                String(reportState.pageSize);
+
+            showMessage(
+                "Invalid page size.",
+                "error"
+            );
+
+            return;
+        }
+
+        reportState.pageSize = size;
+        reportState.page = 1;
+
+        await loadReports();
+    }
+
+
+    /**
+     * Navigate to another history page.
+     */
+    async function changePage(direction) {
+        if (reportState.loading) {
+            return;
+        }
+
+        const requestedPage =
+            reportState.page + direction;
+
+        if (
+            requestedPage < 1 ||
+            requestedPage > reportState.totalPages
+        ) {
+            return;
+        }
+
+        reportState.page = requestedPage;
+
+        await loadReports();
     }
 
 
@@ -1155,10 +1510,36 @@
             return;
         }
 
-        loadStatistics();
+        elements.filtersForm.addEventListener(
+            "submit",
+            applyReportFilters
+        );
+
+        elements.resetFilters.addEventListener(
+            "click",
+            resetReportFilters
+        );
+
+        elements.pageSize.addEventListener(
+            "change",
+            changePageSize
+        );
+
+        elements.previousPage.addEventListener(
+            "click",
+            () => changePage(-1)
+        );
+
+        elements.nextPage.addEventListener(
+            "click",
+            () => changePage(1)
+        );
+
+        loadReports();
     }
 
     initializeReports();
+
 
 </script>
 
