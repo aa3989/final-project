@@ -14,8 +14,11 @@ from app.models.calculation import (
 )
 from app.schemas.report import (
     ReportFilters,
+    HistoryFilters,
     OperationSummary,
     ReportStatistics,
+    HistoryItem,
+    HistoryPage,
 )
 
 
@@ -130,4 +133,64 @@ def get_report_statistics(
         minimum_result=minimum,
         maximum_result=maximum,
         operation_distribution=distribution,
+    )
+
+
+def get_calculation_history(
+    db: Session,
+    user_id: UUID,
+    filters: HistoryFilters,
+) -> HistoryPage:
+    """Return paginated calculation history for the user."""
+
+    conditions = build_report_conditions(
+        user_id,
+        filters,
+    )
+
+    # Count all matching records before pagination.
+    count_statement = (
+        select(func.count())
+        .select_from(Calculation)
+        .where(*conditions)
+    )
+
+    total = db.execute(
+        count_statement
+    ).scalar_one()
+
+    # Calculate pagination metadata using integer arithmetic.
+    total_pages = (
+        total + filters.page_size - 1
+    ) // filters.page_size
+
+    offset = (
+        filters.page - 1
+    ) * filters.page_size
+
+    # Retrieve only the requested page.
+    statement = (
+        select(Calculation)
+        .where(*conditions)
+        .order_by(
+            Calculation.created_at.desc().nulls_last(),
+            Calculation.id.desc(),
+        )
+        .offset(offset)
+        .limit(filters.page_size)
+    )
+
+    calculations = db.execute(
+        statement
+    ).scalars().all()
+
+    return HistoryPage(
+        items=[
+            HistoryItem.model_validate(calculation)
+            for calculation in calculations
+        ],
+        total=total,
+        page=filters.page,
+        page_size=filters.page_size,
+        total_pages=total_pages,
     )
