@@ -43,13 +43,17 @@ class Calculation(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "type IN ('Add', 'Sub', 'Multiply', 'Divide')",
+            "type IN ('Add', 'Sub', 'Multiply', 'Divide', 'Power', 'Mod')",
             name="valid_calculation_type",
         ),
         CheckConstraint(
             "type != 'Divide' OR b != 0",
             name="no_division_by_zero",
         ),
+        CheckConstraint(
+            "type != 'Mod' OR b != 0",
+            name="no_modulus_by_zero",
+        )
     )
 
     def __repr__(self):
