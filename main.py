@@ -204,5 +204,15 @@ async def profile_page(request: Request):
         name="profile.html",
     )
 
+@app.get("/reports", response_class=HTMLResponse)
+async def reports_page(request: Request):
+    """Render the calculation reporting dashboard."""
+
+    return templates.TemplateResponse(
+        request=request,
+        name="reports.html",
+        context={},
+    )
+
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)
