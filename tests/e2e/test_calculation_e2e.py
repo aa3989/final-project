@@ -376,7 +376,7 @@ def test_missing_operand(
     "payload",
     [
         {"a": "invalid", "b": 5, "type": "Add"},
-        {"a": 10, "b": 5, "type": "Power"},
+        {"a": 10, "b": 5, "type": "Unknown"},
         {"a": 10, "b": 0, "type": "Divide"},
     ],
 )

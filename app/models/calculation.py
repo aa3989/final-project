@@ -20,6 +20,8 @@ class CalculationType(str, Enum):
     SUBTRACT = "Sub"
     MULTIPLY = "Multiply"
     DIVIDE = "Divide"
+    POWER = "Power"
+    MODULUS = "Mod"
 
 
 class Calculation(Base):

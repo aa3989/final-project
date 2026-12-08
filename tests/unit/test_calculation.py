@@ -19,6 +19,14 @@ from app.models.calculation import Calculation
         ("Divide", 10, 5, 2),
         ("Add", -5, 3, -2),
         ("Multiply", 2.5, 4, 10),
+        ("Power", 2, 5, 32),
+        ("Power", 2, -3, 0.125),
+        ("Power", 9, 0.5, 3),
+        ("Power", -2, 3, -8),
+        ("Mod", 17, 5, 2),
+        ("Mod", -17, 5, 3),
+        ("Mod", 17, -5, -3),
+        ("Mod", 5.5, 2, 1.5),
     ],
 )
 def test_calculation_factory(operation, a, b, expected):
@@ -33,6 +41,8 @@ def test_calculation_factory(operation, a, b, expected):
         ("Sub", CalculationType.SUBTRACT),
         ("Multiply", CalculationType.MULTIPLY),
         ("Divide", CalculationType.DIVIDE),
+        ("Power", CalculationType.POWER),
+        ("Mod", CalculationType.MODULUS),
     ],
 )
 def test_valid_calculation_schema(operation, expected_type):
@@ -46,11 +56,10 @@ def test_valid_calculation_schema(operation, expected_type):
     assert calculation.b == 5
     assert calculation.type == expected_type
 
-
 @pytest.mark.parametrize(
     "invalid_data",
     [
-        {"a": 10, "b": 5, "type": "Power"},
+        {"a": 10, "b": 5, "type": "Unknown"},
         {"a": 10, "b": 0, "type": "Divide"},
         {"a": "hello", "b": 5, "type": "Add"},
         {"a": "10", "b": 5, "type": "Add"},
@@ -66,7 +75,7 @@ def test_invalid_calculation_schema(invalid_data):
 
 def test_factory_rejects_invalid_operation():
     with pytest.raises(ValueError, match="Unsupported"):
-        CalculationFactory.get_operation("Power")
+        CalculationFactory.get_operation("Unknown")
 
 
 def test_factory_rejects_division_by_zero():

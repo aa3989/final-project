@@ -254,7 +254,7 @@ def test_arithmetic_operations(client, operation, expected):
     "payload",
     [
         {"a": 10.0, "b": 0.0, "type": "Divide"},
-        {"a": 10.0, "b": 5.0, "type": "Power"},
+        {"a": 10.0, "b": 5.0, "type": "Unknown"},
         {"a": "invalid", "b": 5.0, "type": "Add"},
         {"a": 10.0, "type": "Add"},
         {"a": 10.0, "b": 5.0},
