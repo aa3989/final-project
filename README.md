@@ -15,7 +15,7 @@ All existing Browse, Read, Edit, Add, and Delete (BREAD) calculation operations 
 
 Each new feature is developed in a dedicated Git branch with individual implementation and testing commits. Completed features are integrated into the `final-project` branch using merge commits to preserve development history.
 
-The completed final project will be merged into `main` after all three features have been implemented, tested, documented, and verified.
+All three additional features were implemented in dedicated feature branches, integrated into the `final-project` branch, tested, documented, and merged into `main` for the final project release.
 
 ## Features
 
@@ -1260,7 +1260,9 @@ Development practices:
 
 Merge commits preserve the individual feature development histories.
 
-The `main` branch will receive the completed final project after all three features have been integrated and verified. Feature 3 is implemented locally on `feature/calculation-reports`; its Docker verification, remote CI/CD run, merge into `final-project`, and final release are separate release milestones. Docker Hub tags should be verified against the deployed commit before claiming publication.
+All three additional features were implemented in dedicated feature branches, successfully tested, and integrated into the `final-project` branch using merge commits. The completed final project has been merged into `main`, preserving the incremental development history of all three features.
+
+The GitHub Actions CI/CD pipeline performs automated testing, application coverage verification, Docker image building, and Trivy security scanning before publishing eligible images to Docker Hub. The `final-project` tag represents the integration branch release, while the `latest` tag represents the main branch release. Published images are verified against their corresponding deployed Git commits.
 
 ## Final Project Reflection
 
