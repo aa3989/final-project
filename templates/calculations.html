@@ -155,6 +155,68 @@
             border-top: 1px solid #334155;
             margin: 25px 0;
         }
+
+        /* Dashboard navigation */
+        .header {
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .nav-button,
+        .header-actions #logout {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 18px;
+            margin: 0;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            line-height: 1.3;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .nav-button {
+            background-color: #2563eb;
+            color: #ffffff;
+            text-decoration: none;
+            transition: background-color 0.2s;
+        }
+
+        .nav-button:hover {
+            background-color: #1d4ed8;
+        }
+
+        .header-actions #logout:hover {
+            background-color: #64748b;
+        }
+
+        .nav-button:focus-visible,
+        .header-actions #logout:focus-visible {
+            outline: 2px solid #93c5fd;
+            outline-offset: 3px;
+        }
+
+        @media (max-width: 480px) {
+            .header-actions {
+                width: 100%;
+            }
+
+            .header-actions > * {
+                flex: 1;
+            }
+        }
+
     </style>
 </head>
 
@@ -165,9 +227,17 @@
     <div class="header">
         <h1>My Calculations</h1>
 
-        <button type="button" id="logout">
-            Logout
-        </button>
+        <div class="header-actions">
+            <a href="/profile" id="profile-link" class="nav-button">
+                My Profile
+            </a>
+            <a href="/reports" id="reports-link" class="nav-button">
+                Calculation Reports
+            </a>
+            <button type="button" id="logout">
+                Logout
+            </button>
+        </div>
     </div>
 
     <hr>
@@ -203,6 +273,8 @@
             <option value="Sub">Subtraction</option>
             <option value="Multiply">Multiplication</option>
             <option value="Divide">Division</option>
+            <option value="Power">Power (a ^ b)</option>
+            <option value="Mod">Modulus (a % b)</option>
         </select>
 
         <button type="submit" id="save-button">
@@ -426,7 +498,9 @@
             "Add",
             "Sub",
             "Multiply",
-            "Divide"
+            "Divide",
+            "Power",
+            "Mod"
         ];
 
         if (!validOperations.includes(type)) {
@@ -438,6 +512,37 @@
         if (type === "Divide" && b === 0) {
             showMessage("Cannot divide by zero.", "error");
             return;
+        }
+    
+        // Prevent modulus by zero
+        if (type === "Mod" && b === 0) {
+            showMessage(
+                "Cannot calculate modulus by zero.",
+                "error"
+            );
+            return;
+        }
+
+        // Validate exponentiation operands
+        if (type === "Power") {
+
+            // Zero cannot be raised to a negative exponent
+            if (a === 0 && b < 0) {
+                showMessage(
+                    "Zero cannot be raised to a negative power.",
+                    "error"
+                );
+                return;
+            }
+
+            // Prevent unsupported complex number results
+            if (a < 0 && !Number.isInteger(b)) {
+                showMessage(
+                    "Complex number results are not supported.",
+                    "error"
+                );
+                return;
+            }
         }
 
         const saveButton = document.getElementById("save-button");

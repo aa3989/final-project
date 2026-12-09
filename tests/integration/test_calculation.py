@@ -94,7 +94,7 @@ def test_calculation_read_schema(db_session,test_user):
 @pytest.mark.parametrize(
     "operation,a,b,result",
     [
-        ("Power", 2, 3, 8),
+        ("Unknown", 2, 3, 8),
         ("Divide", 10, 0, 0),
     ],
 )

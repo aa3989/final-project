@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Profile</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            color-scheme: dark;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            min-height: 100vh;
+            margin: 0;
+            padding: 30px 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            padding: 30px;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        h1, h2 {
+            color: #f8fafc;
+        }
+
+        .header h1 {
+            margin: 0 0 8px;
+        }
+
+        .subtitle, .card-description {
+            color: #94a3b8;
+            font-size: 14px;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        a {
+            color: #60a5fa;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        a:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+
+        .back-link {
+            display: inline-block;
+        }
+
+        /* Display forms only after the profile API authenticates the user. */
+        #profile-content:not([hidden]) {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        .profile-card {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 25px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .profile-card h2 {
+            font-size: 20px;
+            margin: 0 0 10px;
+        }
+
+        .card-description {
+            margin-bottom: 10px;
+        }
+
+        .profile-card form {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 6px;
+            color: #cbd5e1;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            background-color: #1e293b;
+            color: #f1f5f9;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: border-color 0.2s;
+        }
+
+        input::placeholder {
+            color: #94a3b8;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15);
+        }
+
+        button {
+            padding: 12px 18px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button:focus-visible, a:focus-visible {
+            outline: 2px solid #93c5fd;
+            outline-offset: 3px;
+        }
+
+        form button {
+            width: 100%;
+            margin-top: auto;
+        }
+
+        #logout {
+            background-color: #475569;
+            flex-shrink: 0;
+        }
+
+        #logout:hover {
+            background-color: #64748b;
+        }
+
+        #message {
+            margin: 15px 0 0;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        #message:empty {
+            margin: 0;
+            padding: 0;
+        }
+
+        .success {
+            color: #4ade80;
+            background-color: rgba(34, 197, 94, 0.1);
+            border: 1px solid #166534;
+        }
+
+        .error {
+            color: #f87171;
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid #991b1b;
+        }
+
+        .hint {
+            color: #94a3b8;
+            font-size: 12px;
+            line-height: 1.6;
+            margin: 8px 0 25px;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #334155;
+            margin: 20px 0;
+        }
+
+        .security-note {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 12px;
+            line-height: 1.6;
+            margin: 25px 0 0;
+        }
+
+        @media (max-width: 768px) {
+            #profile-content:not([hidden]) {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 24px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 15px;
+            }
+
+            .container, .profile-card {
+                padding: 18px;
+            }
+
+            .header {
+                flex-wrap: wrap;
+            }
+
+            h1 {
+                font-size: 25px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<main class="container">
+    <div class="header">
+        <div>
+            <h1>My Profile</h1>
+            <p class="subtitle">
+                Manage your account information and security.
+            </p>
+        </div>
+        <button type="button" id="logout">Logout</button>
+    </div>
+
+    <a href="/my-calculations" class="back-link">
+        &larr; Back to My Calculations
+    </a>
+    <a href="/reports" id="reports-link" class="back-link">
+        &larr; Calculation Reports
+    </a>
+
+    <hr>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <!-- Hide both forms until the authenticated profile has loaded. -->
+    <div id="profile-content" hidden>
+        <section class="profile-card">
+            <h2>Profile Information</h2>
+            <p class="card-description">
+                Update your username and email address.
+            </p>
+
+            <form id="profile-form">
+                <label for="username">Username</label>
+                <input type="text"
+                       id="username"
+                       autocomplete="username"
+                       placeholder="Enter your username"
+                       minlength="3"
+                       maxlength="50"
+                       required>
+
+                <label for="email">Email Address</label>
+                <input type="email"
+                       id="email"
+                       autocomplete="email"
+                       placeholder="Enter your email address"
+                       maxlength="120"
+                       required>
+
+                <label for="profile-password">Current Password</label>
+                <input type="password"
+                       id="profile-password"
+                       autocomplete="current-password"
+                       placeholder="Enter current password"
+                       maxlength="128"
+                       required>
+
+                <p class="hint">
+                    Confirm your identity by entering your current
+                    password before saving.
+                </p>
+
+                <button type="submit" id="save-profile">
+                    Save Profile
+                </button>
+            </form>
+        </section>
+
+        <section class="profile-card">
+            <h2>Change Password</h2>
+            <p class="card-description">
+                Keep your account secure by updating your password.
+            </p>
+
+            <form id="password-form">
+                <label for="current_password">Current Password</label>
+                <input type="password"
+                       id="current_password"
+                       autocomplete="current-password"
+                       placeholder="Enter current password"
+                       maxlength="128"
+                       required>
+
+                <label for="new_password">New Password</label>
+                <input type="password"
+                       id="new_password"
+                       autocomplete="new-password"
+                       placeholder="Enter new password"
+                       minlength="8"
+                       maxlength="72"
+                       aria-describedby="password-hint"
+                       required>
+
+                <label for="confirm_password">Confirm New Password</label>
+                <input type="password"
+                       id="confirm_password"
+                       autocomplete="new-password"
+                       placeholder="Confirm new password"
+                       maxlength="72"
+                       required>
+
+                <p class="hint" id="password-hint">
+                    Use at least 8 characters, including an uppercase
+                    letter, lowercase letter and number.
+                </p>
+
+                <button type="submit" id="change-password">
+                    Change Password
+                </button>
+            </form>
+        </section>
+    </div>
+
+    <p class="security-note">
+        Your password is securely hashed before storage.
+        Never share your password with anyone.
+    </p>
+</main>
+
+<script>
+    // Retrieve the JWT from the existing login process.
+    const token = localStorage.getItem("access_token");
+
+    const message = document.getElementById("message");
+
+    const profileForm =
+        document.getElementById("profile-form");
+
+    const passwordForm =
+        document.getElementById("password-form");
+
+    // Display safe success and error messages.
+    function showMessage(text, type) {
+        message.textContent = text;
+        message.className = type;
+    }
+
+    // Remove the local JWT and return to login.
+    function logout() {
+        localStorage.removeItem("access_token");
+        window.location.replace("/login");
+    }
+
+    // Reusable function for authenticated API requests.
+    async function apiRequest(
+        url,
+        method = "GET",
+        data = null
+    ) {
+        const options = {
+            method: method,
+            headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+            }
+        };
+
+        if (data !== null) {
+            options.body = JSON.stringify(data);
+        }
+
+        const response = await fetch(url, options);
+
+        if (response.status === 401) {
+            logout();
+            throw new Error("Please log in again.");
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            const errorMessage =
+                typeof result.error === "string"
+                    ? result.error
+                    : typeof result.detail === "string"
+                        ? result.detail
+                        : "Request failed. Check your input.";
+
+            throw new Error(errorMessage);
+        }
+
+        return result;
+    }
+
+    // Load the authenticated user's profile.
+    async function loadProfile() {
+        if (!token) {
+            logout();
+            return;
+        }
+
+        try {
+            const user = await apiRequest("/users/me");
+
+            document.getElementById("username").value =
+                user.username;
+
+            document.getElementById("email").value =
+                user.email;
+
+            document.getElementById(
+                "profile-content"
+            ).hidden = false;
+
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    }
+
+    // Submit updated profile information.
+    profileForm.addEventListener(
+        "submit",
+        async function(event) {
+            event.preventDefault();
+
+            const button =
+                document.getElementById("save-profile");
+
+            button.disabled = true;
+
+            try {
+                const user = await apiRequest(
+                    "/users/me",
+                    "PUT",
+                    {
+                        username: document
+                            .getElementById("username")
+                            .value.trim(),
+
+                        email: document
+                            .getElementById("email")
+                            .value.trim(),
+
+                        current_password: document
+                            .getElementById("profile-password")
+                            .value
+                    }
+                );
+
+                document.getElementById("username").value =
+                    user.username;
+
+                document.getElementById("email").value =
+                    user.email;
+
+                showMessage(
+                    "Profile updated successfully!",
+                    "success"
+                );
+
+            } catch (error) {
+                showMessage(error.message, "error");
+
+            } finally {
+                document.getElementById(
+                    "profile-password"
+                ).value = "";
+
+                button.disabled = false;
+            }
+        }
+    );
+
+    // Submit password change information.
+    passwordForm.addEventListener(
+        "submit",
+        async function(event) {
+            event.preventDefault();
+
+            const currentPassword =
+                document.getElementById(
+                    "current_password"
+                ).value;
+
+            const newPassword =
+                document.getElementById(
+                    "new_password"
+                ).value;
+
+            const confirmPassword =
+                document.getElementById(
+                    "confirm_password"
+                ).value;
+
+            // Ensure the password confirmation matches.
+            if (newPassword !== confirmPassword) {
+                showMessage(
+                    "Passwords do not match.",
+                    "error"
+                );
+
+                return;
+            }
+
+            // Validate password strength and bcrypt byte limit.
+            if (
+                newPassword.length < 8 ||
+                !/[A-Z]/.test(newPassword) ||
+                !/[a-z]/.test(newPassword) ||
+                !/[0-9]/.test(newPassword) ||
+                new TextEncoder().encode(newPassword).length > 72
+            ) {
+                showMessage(
+                    "New password does not meet the requirements.",
+                    "error"
+                );
+
+                return;
+            }
+
+            const button =
+                document.getElementById("change-password");
+
+            button.disabled = true;
+
+            try {
+                await apiRequest(
+                    "/users/me/password",
+                    "PUT",
+                    {
+                        current_password: currentPassword,
+                        new_password: newPassword
+                    }
+                );
+
+                passwordForm.reset();
+
+                showMessage(
+                    "Password changed successfully!",
+                    "success"
+                );
+
+            } catch (error) {
+                showMessage(error.message, "error");
+
+            } finally {
+                document.getElementById(
+                    "current_password"
+                ).value = "";
+
+                button.disabled = false;
+            }
+        }
+    );
+
+    // Handle logout.
+    document.getElementById("logout")
+        .addEventListener("click", logout);
+
+    // Retrieve profile information when the page opens.
+    loadProfile();
+</script>
+
+</body>
+</html>

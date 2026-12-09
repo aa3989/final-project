@@ -17,8 +17,8 @@ def get_engine(database_url: str = settings.DATABASE_URL):
         Engine: A new SQLAlchemy Engine instance.
     """
     try:
-        # Create an engine instance with echo=True to log SQL queries (useful for learning)
-        engine = create_engine(database_url, echo=True)
+        # Disable SQL logging to protect sensitive database parameters.
+        engine = create_engine(database_url, echo=False)
         return engine
     except SQLAlchemyError as e:
         print(f"Error creating engine: {e}")

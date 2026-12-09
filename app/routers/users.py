@@ -4,9 +4,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import UserLogin, Token
 from app.schemas.base import UserCreate
-from app.schemas.user import UserResponse
+from app.schemas.user import (
+    UserLogin,
+    Token,
+    UserResponse,
+    ProfileUpdate,
+    PasswordChange,
+)
 from app.auth.dependencies import get_current_active_user
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -85,3 +90,97 @@ def read_current_user(
     ),
 ):
     return current_user
+
+def get_profile_user(
+    db: Session,
+    current_user: UserResponse,
+) -> User:
+    """Retrieve the authenticated user's database record."""
+
+    user = db.get(User, current_user.id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+        )
+
+    return user
+
+@router.put("/me", response_model=UserResponse)
+def update_profile(
+    payload: ProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    """Update the authenticated user's username and email."""
+
+    user = get_profile_user(db, current_user)
+
+    # Verify the current password before updating the profile.
+    if not user.verify_password(payload.current_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
+    try:
+        # Update username.
+        user.username = payload.username
+
+        # Reset email verification if the email has changed.
+        if user.email != payload.email:
+            user.is_verified = False
+
+        # Update email address.
+        user.email = payload.email
+
+        # Save changes to the database.
+        db.commit()
+        db.refresh(user)
+
+        return user
+
+    except IntegrityError as exc:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username or email already exists",
+        ) from exc
+
+@router.put("/me/password", response_model=UserResponse)
+def change_user_password(
+    payload: PasswordChange,
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(
+        get_current_active_user
+    ),
+):
+    """Securely change the authenticated user's password."""
+
+    user = get_profile_user(db, current_user)
+
+    try:
+        # Reuse password change logic from the User model.
+        user.change_password(
+            payload.current_password,
+            payload.new_password,
+        )
+
+        # Save the new password hash.
+        db.commit()
+        db.refresh(user)
+
+        return user
+
+    except ValueError as exc:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+

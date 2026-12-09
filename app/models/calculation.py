@@ -1,5 +1,5 @@
-from sqlalchemy import ForeignKey
-from sqlalchemy.dialects.postgresql import UUID
+from enum import Enum
+
 from enum import Enum
 
 from sqlalchemy import (
@@ -9,6 +9,8 @@ from sqlalchemy import (
     String,
     CheckConstraint,
     ForeignKey,
+    DateTime,
+    func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -20,6 +22,8 @@ class CalculationType(str, Enum):
     SUBTRACT = "Sub"
     MULTIPLY = "Multiply"
     DIVIDE = "Divide"
+    POWER = "Power"
+    MODULUS = "Mod"
 
 
 class Calculation(Base):
@@ -39,15 +43,25 @@ class Calculation(Base):
     type = Column(String(20), nullable=False)
     result = Column(Float, nullable=False)
 
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=True,
+        server_default=func.now(),
+    )
+
     __table_args__ = (
         CheckConstraint(
-            "type IN ('Add', 'Sub', 'Multiply', 'Divide')",
+            "type IN ('Add', 'Sub', 'Multiply', 'Divide', 'Power', 'Mod')",
             name="valid_calculation_type",
         ),
         CheckConstraint(
             "type != 'Divide' OR b != 0",
             name="no_division_by_zero",
         ),
+        CheckConstraint(
+            "type != 'Mod' OR b != 0",
+            name="no_modulus_by_zero",
+        )
     )
 
     def __repr__(self):
