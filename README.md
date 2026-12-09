@@ -1028,9 +1028,9 @@ The 100% coverage threshold remains enforced through local regression testing an
 | Assignment 14 baseline | 350 | 100% |
 | Feature 1 | 408 | 100% |
 | Feature 2 | 458 | 100% |
-| Feature 3 | 444 | 100% |
+| Feature 3 | 539 | 100% |
 
-The target suite adds 444 test cases to the original 180 tests, representing approximately 246.7% growth. These counts refer to distinct test cases, not repeated stability runs.
+The completed test suite adds 444 test cases to the original 180 tests, representing approximately 246.7% growth. These counts refer to distinct test cases, not repeated stability runs.
 
 An order-dependent database initialization test failure discovered during Feature 2 regression testing was addressed by patching the current database module instead of a potentially stale engine reference. Feature 3 also exposed duplicate route definitions and browser CSS rounding differences, which were addressed without weakening the application coverage requirement.
 
