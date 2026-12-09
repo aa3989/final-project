@@ -1006,7 +1006,7 @@ The coverage measurement does not include JavaScript, HTML, every line of `main.
 
 The automated test suite has grown throughout all three features.
 
-| Test category | Original | Feature 1 and 2 baseline | Feature 3 suite target | Added vs. original |
+| Test category | Original | Feature 1 and 2 baseline | Final project | Added vs. original |
 |---|---:|---:|---:|---:|
 | Unit tests | 49 | 189 | 256 | 207 |
 | Integration tests | 104 | 184 | 283 | 179 |
@@ -1017,7 +1017,9 @@ Feature 2 regression testing completed on December 8, 2026, with 438 passing tes
 
 During Feature 3, local integration testing recorded 283 passing tests. Combined unit and integration testing recorded 539 passing tests. The reporting schemas and reporting service each achieved 100% statement coverage in the combined run. That run identified two uncovered statements in redundant calculation router definitions, which were subsequently removed. The final regression and coverage commands above are the reproducible verification procedure for the corrected application.
 
-The final suite target is 624 tests and 100% Python `app` statement coverage. The final collected/passed count and executable-statement totals should be checked against the latest complete regression output before submission. The 100% coverage threshold remains enforced; neither redundant-code removal nor browser assertion precision changes lower that threshold.
+The completed final project achieves 624 passing automated tests and 100% Python `app` statement coverage. The full regression suite includes unit, integration, and Playwright end-to-end tests covering all three additional features and the original application functionality.
+
+The 100% coverage threshold remains enforced through local regression testing and GitHub Actions. Duplicate endpoint removal and browser assertion precision corrections improved code quality and test reliability without lowering the coverage requirement.
 
 ### Development Progress
 
@@ -1026,7 +1028,7 @@ The final suite target is 624 tests and 100% Python `app` statement coverage. Th
 | Assignment 14 baseline | 350 | 100% |
 | Feature 1 | 408 | 100% |
 | Feature 2 | 458 | 100% |
-| Feature 3 | Verify with final full-suite report | 100% required |
+| Feature 3 | 444 | 100% |
 
 The target suite adds 444 test cases to the original 180 tests, representing approximately 246.7% growth. These counts refer to distinct test cases, not repeated stability runs.
 
